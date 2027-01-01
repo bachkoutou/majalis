@@ -3,9 +3,9 @@ import { createServer } from 'node:http'; import fs from 'node:fs'; import path 
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
 const dist = new URL('../dist/', import.meta.url).pathname, shots = process.argv[2];
 const T = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
-const srv = createServer((q, r) => { const u = new URL(q.url, 'http://x').pathname, f = path.join(dist, u === '/' ? 'index.html' : u); if (!f.startsWith(dist) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'text/plain' }).end(fs.readFileSync(f)); }).listen(0);
+const srv = createServer((q, r) => { const u = new URL(q.url, 'http://x').pathname.replace(/^\/majalis/, ''), f = path.join(dist, u === '/' ? 'index.html' : u); if (!f.startsWith(dist) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'text/plain' }).end(fs.readFileSync(f)); }).listen(0);
 await new Promise(r => srv.once('listening', r));
-const url = `http://localhost:${srv.address().port}/`, br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const url = `http://localhost:${srv.address().port}/majalis/`, br = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const cx = await br.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 1, hasTouch: true }), p = await cx.newPage(), errs = [];
 p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
 const shot = async n => { if (shots) { await p.waitForTimeout(250); await p.screenshot({ path: `${shots}/${n}.png` }); } };
