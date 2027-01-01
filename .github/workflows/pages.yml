@@ -1,8 +1,9 @@
 # Puts the app on GitHub Pages, where anyone with the link can read it.
-# Runs only when started by hand from the Actions tab, and only works once
-# Settings > Pages > Source is set to "GitHub Actions".
+# Runs on every push to main. Needs Settings > Pages > Source set to "GitHub Actions".
 name: Pages
-on: workflow_dispatch
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: false }
 jobs:

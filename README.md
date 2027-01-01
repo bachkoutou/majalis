@@ -1,5 +1,7 @@
 # مكتبة المجالس
 
+https://bachkoutou.github.io/majalis/
+
 An Arabic reading app for the phone. Each book is split into short sessions of large cards to swipe through. «وقفت هنا» bookmarks where a reading stopped, one bookmark per book. The app installs from the browser and works offline.
 
 This repository holds cards, summaries and explanations, with short quoted passages. **Book files (PDF and the like) and full extracted text never go in it.**
@@ -12,7 +14,7 @@ npm start               # the same, then serves dist/ locally
 npm install && npx playwright install chromium && npm test   # phone-size walk-through, including offline
 ```
 
-`dist/` is a plain static site: any static host works, with `node build.mjs` as the build command and `dist` as the folder. Installing needs HTTPS.
+Every push to `main` updates the site through GitHub Pages. `dist/` is a plain static site, so it can move: any static host works, with `node build.mjs` as the build command and `dist` as the folder. Installing needs HTTPS.
 
 ## Add a book
 
