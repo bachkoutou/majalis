@@ -53,9 +53,10 @@ const CARD = {
   d: (c, b) => box('e', `${tag(b.labels.do)}<p class="big">${fmt(c.x)}</p>`, c),
   e: (c, b) => box('e', `${tag(b.unit.close)}<h2>ثلاث تبقى معنا</h2>${ol(c.i)}<p class="do"><b>${b.labels.do}: </b>${fmt(c.d)}</p>`, c),
 };
-const words = s => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.d, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
-const mins = s => { const m = Math.max(2, Math.round(words(s) / 85)); return m === 2 ? 'نحو دقيقتين' : `نحو ${ar(m)} ${m > 10 ? 'دقيقة' : 'دقائق'}`; };
-const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}${s.s ? '<button class="sh tosum">اقرأ ملخص الباب كاملًا</button>' : ''}<p class="n">${mins(s)} لقراءة البطاقات بصوت مسموع، دون الشرح.</p></div>`;
+const words = (b, s) => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.d, b.aloud ? '' : c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
+// 85 words a minute aloud, without our explanations; 130 for silent reading, with them
+const mins = (b, s) => { const m = Math.max(2, Math.round(words(b, s) / (b.aloud ? 85 : 130))); return m === 2 ? 'نحو دقيقتين' : `نحو ${ar(m)} ${m > 10 ? 'دقيقة' : 'دقائق'}`; };
+const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}${s.s ? '<button class="sh tosum">اقرأ ملخص الباب كاملًا</button>' : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع، دون الشرح' : 'للقراءة'}.</p></div>`;
 const summary = s => `<article class="c sum">${s.v ? `<section class="steps"><h3>${ar(s.v.t)}</h3><ol>${s.v.s.map((x, i) => `<li><b>${ar(i + 1)}</b><span><strong>${fmt(x[0])}</strong>${x[1] ? ` ${fmt(x[1])}` : ''}</span></li>`).join('')}</ol></section>` : ''}${s.s.map((x, i) => `<section data-i="${i}">${tag('شرح وتلخيص', pg(x.p))}<h2>${ar(x.h)}</h2><div class="pr">${paras(x.x)}</div></section>`).join('')}</article>`;
 
 // ---------- pages ----------
@@ -91,13 +92,13 @@ const bookPage = b => {
   const other = L && L[1] !== 0 && !x.done[L[0]] && !(L[0] === t.s.id && L[1] === t.card);
   const info = t.marked ? `<small>وقفت هنا يوم ${day(m[2])}</small><strong>${ar(t.s.t)}</strong><small>${place(b, t.s, t.card)}</small>`
     : t.all ? '<strong>أتممت الكتاب كله، بارك الله فيك</strong>'
-    : `<small>${Object.keys(x.done).length ? 'التالي' : 'البداية'}</small><strong>${ar(t.s.t)}</strong><small>${b.unit.the} ${ar(num(b, t.s))} · ${mins(t.s)}</small>`;
+    : `<small>${Object.keys(x.done).length ? 'التالي' : 'البداية'}</small><strong>${ar(t.s.t)}</strong><small>${b.unit.the} ${ar(num(b, t.s))} · ${mins(b, t.s)}</small>`;
   const G = [...new Set(b.sessions.map(s => s.g))];
   $('home').innerHTML = `<header class="hero"><div class="in"><a class="back" href="#books">المكتبة</a><h1>${ar(b.title)}</h1><p>${ar(b.subtitle)}</p>
 <div class="stop"><div>${info}</div><div><a class="btn go" data-go="${b.id}" href="#${b.id}-${t.s.id}">${goText(b, t)}</a>${other ? `<a class="btn alt" href="#${b.id}-${L[0]}">آخر ما تصفحت: ${b.unit.the} ${ar(num(b, ses(b, L[0])))}</a>` : ''}</div></div>
 ${b.road ? `<nav id="road" aria-label="${ar(b.unit.list)}"></nav>` : ''}</div></header><main>
 ${b.views?.length ? `<section class="band views"><div class="in"><h2>طرق أخرى للكتاب</h2><div class="cols">${b.views.map(v => `<a href="#${b.id}-${v.id}"><h3>${ar(v.t)}</h3><p>${ar(v.d)}</p></a>`).join('')}</div></div></section>` : ''}
-<section class="band"><div class="in"><h2>${ar(b.unit.list)}</h2><p class="lead">${ar(b.lead)} الدائرة بجانب العنوان لتعليم ما أتممت.</p>${G.map(g => `<div class="grp"><h3>${ar(g)}</h3><div class="ses">${b.sessions.filter(s => s.g === g).map(s => { const ok = !!x.done[s.id]; return `<div class="row ${ok ? 'ok' : ''} ${s.art ? 'art' : ''}"><a href="#${b.id}-${s.id}">${s.art ? `<span class="th" aria-hidden="true">${b.art[s.art]}</span>` : `<b class="n">${ar(num(b, s))}</b>`}<span><strong>${ar(s.t)}</strong><small>${pg(s.p)} · ${mins(s)}</small>${m?.[0] === s.id && t.marked ? `<small class="mk">العلامة هنا: ${inSum(m[1]) ? 'الملخص' : 'البطاقة ' + ar(m[1] + 1)}</small>` : ''}</span></a><button data-done="${s.id}" aria-pressed="${ok}" aria-label="أتممت: ${ar(s.t)}"><i>${ok ? '✓' : ''}</i></button></div>`; }).join('')}</div></div>`).join('')}</div></section>
+<section class="band"><div class="in"><h2>${ar(b.unit.list)}</h2><p class="lead">${ar(b.lead)} الدائرة بجانب العنوان لتعليم ما أتممت.</p>${G.map(g => `<div class="grp"><h3>${ar(g)}</h3><div class="ses">${b.sessions.filter(s => s.g === g).map(s => { const ok = !!x.done[s.id]; return `<div class="row ${ok ? 'ok' : ''} ${s.art ? 'art' : ''}"><a href="#${b.id}-${s.id}">${s.art ? `<span class="th" aria-hidden="true">${b.art[s.art]}</span>` : `<b class="n">${ar(num(b, s))}</b>`}<span><strong>${ar(s.t)}</strong><small>${pg(s.p)} · ${mins(b, s)}</small>${m?.[0] === s.id && t.marked ? `<small class="mk">العلامة هنا: ${inSum(m[1]) ? 'الملخص' : 'البطاقة ' + ar(m[1] + 1)}</small>` : ''}</span></a><button data-done="${s.id}" aria-pressed="${ok}" aria-label="أتممت: ${ar(s.t)}"><i>${ok ? '✓' : ''}</i></button></div>`; }).join('')}</div></div>`).join('')}</div></section>
 ${x.log.length ? `<section class="band" style="background:var(--wash)"><div class="in"><h2>أين وقفت كل مرة</h2><ul class="log">${x.log.slice(-8).reverse().filter(l => ses(b, l[0])).map(l => `<li><span>${ar(ses(b, l[0]).t)} · ${place(b, ses(b, l[0]), l[1])}</span><small>${day(l[2])}</small></li>`).join('')}</ul></div></section>` : ''}
 ${b.about ? `<section class="band"><div class="in"><h2>ما في البطاقات</h2><div class="cols">${b.about.map(a => `<div><h3>${ar(a.h)}</h3><p>${ar(a.p)}</p></div>`).join('')}<div><h3>العلامة</h3><p>اضغط «وقفت هنا» حين تتوقف. تبقى العلامة مكانها ولو تصفحت ما بعدها، وتُحفظ على هذا الجهاز.</p></div></div></div></section>` : ''}
 ${b.plan ? `<section class="band dark"><div class="in"><h2>${ar(b.plan.title)}</h2><p class="lead">${ar(b.plan.lead)}</p><div class="cols">${b.plan.parts.map(p => `<div><h3>${ar(p[0])}</h3><small>${pg(p[1])}</small><p>${ar(p[2])}</p></div>`).join('')}</div></div></section>` : ''}
@@ -213,6 +214,11 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; c
   try {
     const list = await (await fetch('books.json')).json();
     BOOKS = await Promise.all(list.map(async f => (await fetch(f)).json()));
+    for (const b of BOOKS) { // forget places in sessions that no longer exist
+      const x = st(b), has = id => !!ses(b, id);
+      x.log = x.log.filter(l => has(l[0])); if (x.last && !has(x.last[0])) x.last = null;
+      for (const o of [x.done, x.at]) for (const id in o) if (!has(id)) delete o[id];
+    }
     route(); ro.observe(document.body); ro.observe(sc);
   } catch (e) { console.error(e); $('home').innerHTML = '<p class="wait">تعذّر فتح المكتبة. تحقق من الاتصال ثم أعد فتح الصفحة.</p>'; return; }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) try {

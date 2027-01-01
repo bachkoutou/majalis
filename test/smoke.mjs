@@ -32,7 +32,7 @@ try {
       if (s.s) { await p.click('#sgs'); assert.equal(await p.locator('.sum [data-i]').count(), s.s.length); await p.click('#sgc'); } }
     for (const v of b.views || []) { await p.evaluate(h => { location.hash = h; }, `${b.id}-${v.id}`); await p.waitForSelector('#view > *'); await fits(v.id); await shot(`${b.id}-${v.id}`); } }
   await p.evaluate(() => { location.hash = 'yawm'; }); await p.waitForSelector('.row.art'); await fits('yawm'); await shot('yawm');
-  await p.evaluate(() => { location.hash = 'yawm-1'; }); await p.waitForSelector('.pic.in1'); await shot('yawm-1');
+  await p.evaluate(() => { location.hash = 'yawm-d1'; }); await p.waitForSelector('.pic.in1'); await shot('yawm-1');
   // offline
   await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller); await cx.setOffline(true); srv.close(); srv.closeAllConnections();
   const q = await cx.newPage(); await q.goto(url + '#iksir-5'); await q.waitForSelector('#rd:not([hidden])'); assert.ok(await q.evaluate(async () => { await document.fonts.ready; return document.fonts.check('20px Amiri', 'ق'); }));

@@ -1,6 +1,11 @@
-// Replaces the reading sessions of books/yawm/book.json. Usage: node tools/import-yawm.mjs path/to/sessions.json
+// Replaces the reading sessions of books/yawm/book.json and links the picture cards to them.
+// Usage: node tools/import-yawm.mjs sessions.json map.json
+// Session ids are d1, d2...: the plain numbers were used by an earlier set of sessions, and ids are never reused.
 import fs from 'node:fs';
-const file = new URL('../books/yawm/book.json', import.meta.url), book = JSON.parse(fs.readFileSync(file, 'utf8'));
-book.sessions = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).map((s, i) => ({ id: String(i + 1), ...s }));
-fs.writeFileSync(file, JSON.stringify(book, null, 1) + '\n');
-console.log(`${book.sessions.length} sessions. Check book.lead and book.about still describe them.`);
+const at = f => new URL('../books/yawm/' + f, import.meta.url), read = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+const put = (f, v) => fs.writeFileSync(at(f), JSON.stringify(v, null, 1) + '\n');
+const book = read(at('book.json')), cards = read(at('cards.json')), to = read(process.argv[3]).cardToSession;
+book.sessions = read(process.argv[2]).map((s, i) => ({ id: 'd' + (i + 1), ...s }));
+for (const c of cards.items) c.to = 'd' + to[c.id];
+put('book.json', book); put('cards.json', cards);
+console.log(`${book.sessions.length} sessions, ${book.sessions.reduce((n, s) => n + s.c.length, 0)} cards`);
