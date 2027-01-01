@@ -1,13 +1,11 @@
 # Puts the app on GitHub Pages, where anyone with the link can read it.
 # Runs on every push to main. If Settings > Pages > Source is "Deploy from a branch", GitHub also
-# publishes the README as the site on each push, so this runs again after that and puts the app back.
-# With Source set to "GitHub Actions" that second run never happens.
+# publishes the README as the site on each push, so this waits for that build and goes last.
 name: Pages
 on:
   push: { branches: [main] }
-  workflow_run: { workflows: [pages build and deployment], types: [completed], branches: [main] }
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
+permissions: { contents: read, actions: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   deploy:
@@ -21,5 +19,14 @@ jobs:
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
+      - name: Wait for GitHub's own branch build, if there is one
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in $(seq 30); do
+            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=dynamic" --jq '[.workflow_runs[].status] | join(" ")')
+            echo "branch build: ${s:-none}"
+            if [ -z "$s" ]; then [ "$i" -ge 3 ] && break; elif [ -z "$(echo "$s" | tr ' ' '\n' | grep -v completed)" ]; then break; fi
+            sleep 5
+          done
       - id: deploy
         uses: actions/deploy-pages@v5
