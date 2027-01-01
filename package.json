@@ -1,0 +1,5 @@
+{
+  "name": "majalis", "private": true, "type": "module", "version": "1.0.0",
+  "scripts": { "build": "node build.mjs", "test": "node build.mjs && node test/smoke.mjs", "start": "node build.mjs && npx serve dist" },
+  "devDependencies": { "playwright": "^1.50.0" }
+}

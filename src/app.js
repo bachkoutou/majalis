@@ -1,0 +1,223 @@
+'use strict';
+{
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ar = t => esc(t).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const fmt = t => ar(t).replace(/﴿[^﴾]*﴾/g, m => `<span class="q">${m}</span>`);
+const paras = t => String(t).split(/\n\s*\n/).map(p => `<p>${fmt(p)}</p>`).join('');
+const pg = p => p ? 'ص ' + ar(p).replace(/-/g, '–') : '';
+const day = t => new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'long', numberingSystem: 'arab' }).format(t);
+
+// ---------- saved reading state ----------
+// A position in a session is a card number, or 's2' for section 2 of its summary.
+// b[bookId] = { done:{sessionId:time}, at:{sessionId:card}, last:[sessionId,card,time], log:[[sessionId,card,time],...] }
+// The newest log entry is the bookmark. `last` only records browsing, so preparing ahead never moves the bookmark.
+const KEY = 'majalis-v1';
+let S = { k: 1, more: true, b: {} };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+let saveOk = true;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { saveOk = false; } };
+const st = b => S.b[b.id] = Object.assign({ done: {}, at: {}, last: null, log: [] }, S.b[b.id]);
+const ses = (b, id) => b.sessions.find(s => s.id === id);
+const num = (b, s) => b.sessions.indexOf(s) + 1;
+const count = s => s.c.length + 1; // the opening card comes first
+const mark = b => { const m = st(b).log.at(-1); return m && ses(b, m[0]) ? m : null; };
+
+// Where to resume: the bookmark, unless its session was finished afterwards; then the first session after it not yet finished.
+const target = b => {
+  const x = st(b), m = mark(b);
+  if (m && !(x.done[m[0]] >= m[2])) return { s: ses(b, m[0]), card: m[1], marked: m };
+  const from = m ? b.sessions.indexOf(ses(b, m[0])) : 0;
+  const s = b.sessions.slice(from).find(s => !x.done[s.id]) || b.sessions.find(s => !x.done[s.id]);
+  return { s: s || b.sessions[0], card: 0, all: !s };
+};
+const inSum = pos => typeof pos === 'string';
+const place = (b, s, card) => inSum(card) ? `${b.unit.the} ${ar(num(b, s))}، الملخص: ${ar(s.s?.[+card.slice(1)]?.h || '')}` : `${b.unit.the} ${ar(num(b, s))}، البطاقة ${ar(Math.min(card, count(s) - 1) + 1)} من ${ar(count(s))}`;
+
+// ---------- cards ----------
+const tag = (a, b) => `<div class="tag"><b>${a}</b><span>${b || ''}</span></div>`;
+const ol = (items, cls = '', n) => `<ol class="${cls}">${items.map((t, i) => `<li><b>${ar(n ? n[i] : i + 1)}</b><span>${fmt(t)}</span></li>`).join('')}</ol>`;
+const extra = c => c.m && c.k !== 'm' ? `<details class="ex"${S.more ? ' open' : ''}><summary>شرح مبسّط، ليس من نص الكتاب</summary><div>${paras(c.m)}${c.ms ? `<small>${ar([].concat(c.ms).join('، '))}</small>` : ''}</div></details>` : '';
+const head = c => c.h ? `<h2>${ar(c.h)}</h2>` : '';
+const box = (cls, inner, c) => `<div class="c ${cls}">${inner}${extra(c)}</div>`;
+const CARD = {
+  a: c => box('a', `${tag('قال الله تعالى', ar(c.r))}<p class="aya">${c.v.map(v => `${esc(v[0])} <i>﴿${ar(v[1])}﴾</i>`).join(' ')}</p>${c.n ? `<p class="n">${fmt(c.n)}</p>` : ''}`, c),
+  r: c => box('', `${tag('من نص الكتاب', pg(c.p))}${head(c)}<p class="x">${fmt(c.x)}</p>`, c),
+  s: c => box('', `${tag('قصة ومثل من نص الكتاب', pg(c.p))}${head(c)}<p class="x">${fmt(c.x)}</p>`, c),
+  h: c => box('h', `${tag('حديث', pg(c.p))}${head(c)}<p class="x">${fmt(c.x)}</p>${c.s ? `<p class="n">${ar(c.s)}</p>` : ''}`, c),
+  w: c => box('a', `${tag('شاهد من الكتاب', pg(c.p))}<p class="x">«${fmt(c.x)}»</p>${c.s ? `<p class="n">${ar(c.s)}</p>` : ''}`, c),
+  m: c => box('', `${tag('شرح وتلخيص', pg(c.p))}${head(c)}<div class="pr">${paras(c.x)}</div>${c.ms ? `<p class="n">${ar([].concat(c.ms).join('، '))}</p>` : ''}`, c),
+  i: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}<p class="big">${fmt(c.x)}</p>`, c),
+  l: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}${ol(c.i, c.i.length > 7 ? 'two' : '', c.n)}`, c),
+  q: (c, b) => box('', `${tag(b.labels.q)}<p class="big">${fmt(c.q)}</p><button class="sh" aria-expanded="false">أظهر الجواب</button><div class="ans" hidden><p>${fmt(c.x)}</p>${c.w ? `<p>«${fmt(c.w)}»</p>` : ''}${c.i ? ol(c.i) : ''}</div>`, c),
+  d: (c, b) => box('e', `${tag(b.labels.do)}<p class="big">${fmt(c.x)}</p>`, c),
+  e: (c, b) => box('e', `${tag(b.unit.close)}<h2>ثلاث تبقى معنا</h2>${ol(c.i)}<p class="do"><b>${b.labels.do}: </b>${fmt(c.d)}</p>`, c),
+};
+const words = s => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.d, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
+const mins = s => { const m = Math.max(2, Math.round(words(s) / 85)); return m === 2 ? 'نحو دقيقتين' : `نحو ${ar(m)} ${m > 10 ? 'دقيقة' : 'دقائق'}`; };
+const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}${s.s ? '<button class="sh tosum">اقرأ ملخص الباب كاملًا</button>' : ''}<p class="n">${mins(s)} لقراءة البطاقات بصوت مسموع، دون الشرح.</p></div>`;
+const summary = s => `<article class="c sum">${s.v ? `<section class="steps"><h3>${ar(s.v.t)}</h3><ol>${s.v.s.map((x, i) => `<li><b>${ar(i + 1)}</b><span><strong>${fmt(x[0])}</strong>${x[1] ? ` ${fmt(x[1])}` : ''}</span></li>`).join('')}</ol></section>` : ''}${s.s.map((x, i) => `<section data-i="${i}">${tag('شرح وتلخيص', pg(x.p))}<h2>${ar(x.h)}</h2><div class="pr">${paras(x.x)}</div></section>`).join('')}</article>`;
+
+// ---------- pages ----------
+let BOOKS = [], book = null, prompt = null, canInstall = false;
+const standalone = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
+const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const theme = b => { document.documentElement.dataset.book = b ? b.theme : ''; document.title = b ? b.title : 'مكتبة المجالس'; };
+const goText = (b, t) => t.all ? 'اقرأ من جديد' : t.marked ? 'تابع من العلامة' : Object.keys(st(b).done).length ? `تابع: ${b.unit.the} ${ar(num(b, t.s))}` : 'ابدأ القراءة';
+
+const library = () => {
+  theme(null); book = null;
+  const order = [...BOOKS].sort((a, b) => (st(b).last?.[2] || 0) - (st(a).last?.[2] || 0));
+  $('home').innerHTML = `<main class="lib band"><div class="in"><h1>مكتبة المجالس</h1><p class="lead">اختر كتابًا وتابع من حيث وقفت.</p><div class="shelf">${order.map(b => {
+    const t = target(b), n = b.sessions.filter(s => st(b).done[s.id]).length;
+    return `<article class="book ${b.theme}"><div class="pic" aria-hidden="true">${b.cover}</div><div class="tx"><h2><a href="#${b.id}">${ar(b.title)}</a></h2><p>${ar(b.short)}</p><p class="at">${t.marked ? `وقفت عند ${place(b, t.s, t.card)}` : n ? `أتممت ${ar(n)} من ${ar(b.sessions.length)}` : `${ar(b.sessions.length)} ${b.sessions.length > 10 && b.unit.many || b.unit.one}`}</p><div class="meter"><i style="width:${n / b.sessions.length * 100}%"></i></div><a class="btn go" data-go="${b.id}" href="#${b.id}-${t.s.id}">${goText(b, t)}</a></div></article>`;
+  }).join('')}</div>${standalone || !canInstall ? '' : prompt ? '<div class="inst"><button id="inst">ثبّت التطبيق على هذا الجهاز</button><span>يعمل بعدها دون إنترنت.</span></div>' : ios ? '<p class="inst">لتثبيت التطبيق: زر المشاركة في سفاري، ثم «إضافة إلى الشاشة الرئيسية».</p>' : ''}${saveOk ? '' : '<p class="inst">هذا المتصفح لا يسمح بحفظ موضع القراءة.</p>'}</div></main>`;
+};
+
+const road = b => {
+  const el = $('road'); if (!el) return;
+  const w = el.clientWidth; if (!w) return;
+  const x0 = st(b), m = mark(b), T = b.sessions.length, n = w < 620 ? 5 : 10, R = Math.ceil(T / n), g = w < 620 ? 84 : 118, t = w < 620 ? 40 : 60, H = t + (R - 1) * g + 60, pad = w < 620 ? 30 : 60, pt = [];
+  for (let i = 0; i < T; i++) { const r = Math.floor(i / n), c = i % n, f = c / (n - 1), x = pad + (w - 2 * pad) * (r % 2 ? f : 1 - f); pt.push([x, t + (R - 1 - r) * g + Math.sin(c * 1.25 + r) * (w < 620 ? 9 : 17)]); }
+  let d = `M${pt[0]}`;
+  for (let i = 1; i < T; i++) { const [a, y0] = pt[i - 1], [x, y] = pt[i]; if (i % n) d += `C${(a + x) / 2} ${y0} ${(a + x) / 2} ${y} ${x} ${y}`; else { const s = (a < w / 2 ? -1 : 1) * (pad + 12); d += `C${a + s} ${y0} ${x + s} ${y} ${x} ${y}`; } }
+  const dune = (y, a, c) => `<path d="M-900 ${y + 30}Q-400 ${y + a} 0 ${y}Q${w * .25} ${y - a} ${w * .5} ${y}T${w} ${y - a * .4}T${w + 900} ${y}V${H + 90}H-900z" fill="var(${c})"/>`;
+  el.innerHTML = `<svg height="${H}" viewBox="0 0 ${w} ${H}" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#c8622c"/><stop offset="1" stop-color="#f5c542"/></linearGradient></defs>${dune(H * .3, 40, '--d1')}${dune(H * .55, -46, '--d2')}${dune(H * .8, 38, '--d3')}<path d="${d}" fill="none" stroke="var(--deep)" stroke-opacity=".35" stroke-width="20" stroke-linecap="round" transform="translate(0 7)"/><path d="${d}" fill="none" stroke="url(#rg)" stroke-width="13" stroke-linecap="round"/></svg>` + pt.map((p, i) => { const s = b.sessions[i]; return `<a class="${x0.done[s.id] ? 'ok' : ''} ${m?.[0] === s.id ? 'mk' : ''}" href="#${b.id}-${s.id}" title="${ar(s.t)}" aria-label="${b.unit.the} ${ar(i + 1)}: ${ar(s.t)}" style="left:${p[0]}px;top:${p[1]}px">${ar(i + 1)}</a>`; }).join('');
+};
+
+const bookPage = b => {
+  theme(b); book = b;
+  const x = st(b), t = target(b), m = mark(b), L = x.last && ses(b, x.last[0]) ? x.last : null;
+  const other = L && L[1] !== 0 && !x.done[L[0]] && !(L[0] === t.s.id && L[1] === t.card);
+  const info = t.marked ? `<small>وقفت هنا يوم ${day(m[2])}</small><strong>${ar(t.s.t)}</strong><small>${place(b, t.s, t.card)}</small>`
+    : t.all ? '<strong>أتممت الكتاب كله، بارك الله فيك</strong>'
+    : `<small>${Object.keys(x.done).length ? 'التالي' : 'البداية'}</small><strong>${ar(t.s.t)}</strong><small>${b.unit.the} ${ar(num(b, t.s))} · ${mins(t.s)}</small>`;
+  const G = [...new Set(b.sessions.map(s => s.g))];
+  $('home').innerHTML = `<header class="hero"><div class="in"><a class="back" href="#books">المكتبة</a><h1>${ar(b.title)}</h1><p>${ar(b.subtitle)}</p>
+<div class="stop"><div>${info}</div><div><a class="btn go" data-go="${b.id}" href="#${b.id}-${t.s.id}">${goText(b, t)}</a>${other ? `<a class="btn alt" href="#${b.id}-${L[0]}">آخر ما تصفحت: ${b.unit.the} ${ar(num(b, ses(b, L[0])))}</a>` : ''}</div></div>
+${b.road ? `<nav id="road" aria-label="${ar(b.unit.list)}"></nav>` : ''}</div></header><main>
+${b.views?.length ? `<section class="band views"><div class="in"><h2>طرق أخرى للكتاب</h2><div class="cols">${b.views.map(v => `<a href="#${b.id}-${v.id}"><h3>${ar(v.t)}</h3><p>${ar(v.d)}</p></a>`).join('')}</div></div></section>` : ''}
+<section class="band"><div class="in"><h2>${ar(b.unit.list)}</h2><p class="lead">${ar(b.lead)} الدائرة بجانب العنوان لتعليم ما أتممت.</p>${G.map(g => `<div class="grp"><h3>${ar(g)}</h3><div class="ses">${b.sessions.filter(s => s.g === g).map(s => { const ok = !!x.done[s.id]; return `<div class="row ${ok ? 'ok' : ''} ${s.art ? 'art' : ''}"><a href="#${b.id}-${s.id}">${s.art ? `<span class="th" aria-hidden="true">${b.art[s.art]}</span>` : `<b class="n">${ar(num(b, s))}</b>`}<span><strong>${ar(s.t)}</strong><small>${pg(s.p)} · ${mins(s)}</small>${m?.[0] === s.id && t.marked ? `<small class="mk">العلامة هنا: ${inSum(m[1]) ? 'الملخص' : 'البطاقة ' + ar(m[1] + 1)}</small>` : ''}</span></a><button data-done="${s.id}" aria-pressed="${ok}" aria-label="أتممت: ${ar(s.t)}"><i>${ok ? '✓' : ''}</i></button></div>`; }).join('')}</div></div>`).join('')}</div></section>
+${x.log.length ? `<section class="band" style="background:var(--wash)"><div class="in"><h2>أين وقفت كل مرة</h2><ul class="log">${x.log.slice(-8).reverse().filter(l => ses(b, l[0])).map(l => `<li><span>${ar(ses(b, l[0]).t)} · ${place(b, ses(b, l[0]), l[1])}</span><small>${day(l[2])}</small></li>`).join('')}</ul></div></section>` : ''}
+${b.about ? `<section class="band"><div class="in"><h2>ما في البطاقات</h2><div class="cols">${b.about.map(a => `<div><h3>${ar(a.h)}</h3><p>${ar(a.p)}</p></div>`).join('')}<div><h3>العلامة</h3><p>اضغط «وقفت هنا» حين تتوقف. تبقى العلامة مكانها ولو تصفحت ما بعدها، وتُحفظ على هذا الجهاز.</p></div></div></div></section>` : ''}
+${b.plan ? `<section class="band dark"><div class="in"><h2>${ar(b.plan.title)}</h2><p class="lead">${ar(b.plan.lead)}</p><div class="cols">${b.plan.parts.map(p => `<div><h3>${ar(p[0])}</h3><small>${pg(p[1])}</small><p>${ar(p[2])}</p></div>`).join('')}</div></div></section>` : ''}
+</main><footer class="band"><div class="in">${(b.notes || []).map(n => `<p>${ar(n)}</p>`).join('')}</div></footer>`;
+  if (b.road) road(b);
+};
+
+// ---------- reader ----------
+let cur = null, N = 0, at = 0, sum = false, lock = null;
+const pos = () => sum ? 's' + at : at;
+const clamp = p => inSum(p) ? p : Math.min(p, cur.c.length);
+const sc = $('sc');
+const awake = async () => { try { if (cur && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch {} };
+const isMark = () => { const m = mark(book); return !!m && m[0] === cur.id && clamp(m[1]) === pos(); };
+const parts = () => sum ? [...sc.querySelectorAll('[data-i]')] : [...sc.children];
+const show = () => {
+  $('ct').textContent = `${ar(at + 1)} من ${ar(N)}`; $('pb').style.width = (at + 1) / N * 100 + '%';
+  $('pv').disabled = !at; $('nx').textContent = at < N - 1 ? 'التالي' : sum ? 'إلى البطاقات' : book.unit.finish;
+  const on = isMark(); $('mk').setAttribute('aria-pressed', on); $('mk').lastElementChild.textContent = on ? 'العلامة هنا' : 'وقفت هنا';
+  const m = mark(book); parts().forEach((p, i) => p.classList.toggle('mk', !!m && m[0] === cur.id && clamp(m[1]) === (sum ? 's' + i : i)));
+};
+const to = (i, b = 'smooth') => {
+  i = Math.max(0, Math.min(N - 1, i)); const p = parts()[i]; if (!p) return;
+  const behavior = b === 'auto' || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : b;
+  if (sum) { const y = sc.firstChild; y.scrollTo({ top: i ? y.scrollTop + p.getBoundingClientRect().top - y.getBoundingClientRect().top - 12 : 0, behavior }); }
+  else sc.scrollTo({ left: p.offsetLeft - sc.children[0].offsetLeft, behavior });
+  if (b === 'auto') { at = i; show(); }
+};
+const seen = () => { const x = st(book); x.at[cur.id] = pos(); x.last = [cur.id, pos(), Date.now()]; save(); };
+const draw = p => {
+  sum = inSum(p) && !!cur.s;
+  const a = sum ? [summary(cur)] : [first(book, cur), ...cur.c.map(c => CARD[c.k](c, book))];
+  N = sum ? cur.s.length : a.length;
+  sc.innerHTML = a.map(h => `<section class="pg" tabindex="-1">${h}</section>`).join('');
+  $('seg').hidden = !cur.s; $('sgc').setAttribute('aria-pressed', !sum); $('sgs').setAttribute('aria-pressed', sum);
+  if (sum) sc.firstChild.addEventListener('scroll', e => {
+    const y = e.target, top = y.getBoundingClientRect().top + y.clientHeight * .35, ps = parts(), end = y.scrollTop + y.clientHeight > y.scrollHeight - 4;
+    let i = end ? N - 1 : 0; if (!end) ps.forEach((p, j) => { if (p.getBoundingClientRect().top < top) i = j; });
+    if (i !== at) { at = i; seen(); show(); }
+  }, { passive: true });
+  to(sum ? +p.slice(1) : inSum(p) ? 0 : p, 'auto'); seen();
+};
+const openReader = s => {
+  cur = s; $('tt').textContent = s.t;
+  $('rd').hidden = false; document.body.style.overflow = 'hidden'; $('home').inert = true;
+  draw(st(book).at[s.id] || 0); $('rd').focus({ preventScroll: true }); awake();
+};
+$('sgc').onclick = () => sum && draw(0);
+$('sgs').onclick = () => sum || draw('s0');
+const closeReader = () => { cur = null; $('toast').hidden = true; $('rd').hidden = true; document.body.style.overflow = ''; $('home').inert = false; lock?.release().catch(() => {}); lock = null; };
+let tid; const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(tid); tid = setTimeout(() => e.hidden = true, 2600); };
+
+sc.addEventListener('scroll', () => { if (!cur || sum) return; const i = Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth); if (i !== at && i < N) { at = i; seen(); show(); } }, { passive: true });
+$('nx').onclick = () => {
+  if (at < N - 1) return to(at + 1);
+  if (sum) return draw(0);
+  const x = st(book); x.done[cur.id] = Date.now(); x.at[cur.id] = 0; x.last = null; save(); location.hash = book.id;
+};
+$('pv').onclick = () => to(at - 1);
+$('cl').onclick = () => { location.hash = book.id; };
+$('mk').onclick = () => {
+  const x = st(book);
+  if (isMark()) { x.log.pop(); toast('أزيلت العلامة'); }
+  else { x.log.push([cur.id, pos(), Date.now()]); x.log = x.log.slice(-200); toast(`حُفظ الموضع: ${place(book, cur, pos())}`); }
+  save(); show();
+};
+sc.addEventListener('click', e => { const b = e.target.closest('.sh'); if (!b) return; if (b.classList.contains('tosum')) return draw('s0'); const a = b.nextElementSibling; a.hidden = !a.hidden; b.setAttribute('aria-expanded', !a.hidden); b.textContent = a.hidden ? 'أظهر الجواب' : 'أخفِ الجواب'; });
+sc.addEventListener('click', e => { const s = e.target.closest('summary'); if (!s) return; e.preventDefault(); S.more = !s.parentElement.open; save(); sc.querySelectorAll('.ex').forEach(d => d.open = S.more); });
+const size = d => { S.k = Math.max(.8, Math.min(1.9, Math.round((S.k + d) * 100) / 100)); document.documentElement.style.setProperty('--k', S.k); if (d) save(); };
+$('sm').onclick = () => size(-.12); $('lg').onclick = () => size(.12); size(0);
+addEventListener('keydown', e => { if (!cur) return; if (e.key === 'ArrowLeft') { e.preventDefault(); to(at + 1); } else if (e.key === 'ArrowRight') { e.preventDefault(); to(at - 1); } else if (e.key === 'Escape') location.hash = book.id; });
+document.addEventListener('visibilitychange', awake);
+
+$('home').addEventListener('click', async e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { const b = BOOKS.find(b => b.id === go.dataset.go), t = target(b); st(b).at[t.s.id] = t.card; save(); return; }
+  const d = e.target.closest('[data-done]');
+  if (d) { const x = st(book), id = d.dataset.done; if (x.done[id]) delete x.done[id]; else x.done[id] = Date.now(); save(); const y = scrollY; bookPage(book); scrollTo(0, y); $('home').querySelector(`[data-done="${id}"]`).focus({ preventScroll: true }); return; }
+  if (e.target.closest('#inst') && prompt) { const p = prompt; prompt = null; await p.prompt(); library(); }
+});
+
+// ---------- a book's own visuals: shared ones live in visuals.js, a book can bring more in its folder ----------
+let redraw = null;
+const loaded = new Set();
+const bring = async b => {
+  if (!b.own || loaded.has(b.id)) return; loaded.add(b.id);
+  await Promise.all(b.own.map(f => new Promise((ok, no) => { const css = f.endsWith('.css'), e = document.createElement(css ? 'link' : 'script'); if (css) { e.rel = 'stylesheet'; e.href = f; } else e.src = f; e.onload = ok; e.onerror = () => { loaded.delete(b.id); no(new Error(f)); }; document.head.append(e); })));
+};
+const viewPage = async (b, v, item) => {
+  theme(b); book = b;
+  $('home').innerHTML = `<header class="hero slim"><div class="in"><a class="back" href="#${b.id}">${ar(b.title)}</a><h1>${ar(v.t)}</h1><p>${ar(v.d)}</p></div></header><main id="view"></main>`;
+  const here = location.hash;
+  try { await bring(b); } catch (e) { console.error(e); $('view').innerHTML = '<p class="wait">تعذّر تحميل هذا العرض.</p>'; return; }
+  if (location.hash !== here) return;
+  redraw = window.VISUALS[v.type]($('view'), { book: b, view: v, item, state: st(b), save, ar, fmt, pg }) || null;
+};
+
+// ---------- routing: #iksir is a book, #iksir-3 its session 3, #yawm-map one of its visuals, #yawm-cards-5 an item in it ----------
+const route = () => {
+  const m = location.hash.match(/^#([a-z0-9]+)(?:-([a-z0-9]+))?(?:-([a-z0-9]+))?$/), b = m && BOOKS.find(b => b.id === m[1]), s = b && m[2] && ses(b, m[2]);
+  const v = b && !s && m[2] && b.views?.find(v => v.id === m[2]);
+  const was = !!cur; closeReader(); redraw = null;
+  if (v) { scrollTo(0, 0); viewPage(b, v, m[3]); return; }
+  if (!b) { library(); scrollTo(0, 0); return; }
+  const same = was && book === b; const y = scrollY; bookPage(b); scrollTo(0, same ? y : 0);
+  if (s) openReader(s);
+};
+addEventListener('hashchange', () => BOOKS.length && route());
+const ro = new ResizeObserver(() => { if (cur) to(at, 'auto'); else if (redraw) redraw(); else if (book?.road) road(book); });
+
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; canInstall = true; if (BOOKS.length && !book) library(); });
+(async () => {
+  try {
+    const list = await (await fetch('books.json')).json();
+    BOOKS = await Promise.all(list.map(async f => (await fetch(f)).json()));
+    route(); ro.observe(document.body); ro.observe(sc);
+  } catch (e) { console.error(e); $('home').innerHTML = '<p class="wait">تعذّر فتح المكتبة. تحقق من الاتصال ثم أعد فتح الصفحة.</p>'; return; }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) try {
+    await navigator.serviceWorker.register('sw.js');
+    canInstall = true; if (!book) library(); navigator.storage?.persist?.().catch(() => {});
+  } catch {}
+})();
+}

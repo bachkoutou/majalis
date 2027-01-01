@@ -1,0 +1,9 @@
+node_modules/
+dist/
+package-lock.json
+# book files never go in this repository
+*.pdf
+*.epub
+*.djvu
+*.doc
+*.docx

@@ -1,0 +1,12 @@
+{
+  "name": "مكتبة المجالس",
+  "short_name": "المجالس",
+  "description": "كتب في مجالس وبطاقات كبيرة الخط، مع علامة لموضع التوقف",
+  "lang": "ar", "dir": "rtl", "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#072c2e", "theme_color": "#072c2e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
