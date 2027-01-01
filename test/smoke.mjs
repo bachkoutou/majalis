@@ -11,7 +11,8 @@ p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 
 const shot = async n => { if (shots) { await p.waitForTimeout(250); await p.screenshot({ path: `${shots}/${n}.png` }); } };
 const fits = async n => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n} is wider than the screen`);
 try {
-  await p.goto(url); await p.waitForSelector('.book'); await fits('library'); await shot('library');
+  await p.goto(url, { waitUntil: 'commit' }); await p.waitForSelector('#splash svg'); await p.waitForSelector('#splash', { state: 'detached' }); await p.waitForSelector('.book'); await fits('library'); await shot('library');
+  await p.click('#tabs [data-tab=marks]'); await p.waitForSelector('.none');  await p.click('#tabs [data-tab=books]');
   await p.click('.book a[href="#iksir"]'); await p.waitForSelector('#road a'); await fits('book'); await shot('book');
   // bookmark card 4 of session 2, browse ahead, and check that the bookmark did not move
   await p.click('.row a[href="#iksir-2"]'); await p.waitForSelector('#rd:not([hidden])');
@@ -21,6 +22,11 @@ try {
   await p.click('#cl'); await p.waitForSelector('#rd', { state: 'hidden' }); assert.match(await p.textContent('.stop'), /البطاقة ٤ من/); await shot('resume');
   await p.goto('about:blank'); await p.goto(url); await p.waitForSelector('.book'); await shot('library2');
   await p.click('.book [data-go=iksir]'); await p.waitForSelector('#rd:not([hidden])'); assert.match(await p.textContent('#ct'), /^٤ /);
+  // the bookmarks tab lists the place, opens it, and a deleted one can be brought back
+  await p.click('#cl'); await p.click('#tabs [data-tab=marks]'); await p.waitForSelector('.marks .now'); await fits('marks'); await shot('marks');
+  await p.click('.marks .now button'); await p.waitForSelector('.marks .now', { state: 'detached' }); await p.click('#toast button'); await p.waitForSelector('.marks .now');
+  await p.click('.marks .now a'); await p.waitForSelector('#rd:not([hidden])'); assert.match(await p.textContent('#ct'), /^٤ /);
+  await p.click('#cl'); await p.click('#cont'); await p.waitForSelector('#rd:not([hidden])'); assert.match(await p.textContent('#ct'), /^٤ /);
   // finishing the session moves on to the next one
   const n = await p.locator('.pg').count(); await p.evaluate(() => { const s = document.getElementById('sc'); s.style.scrollSnapType = 'none'; s.scrollTo({ left: -s.scrollWidth, behavior: 'instant' }); });
   await p.waitForFunction(() => /أتممت/.test(document.getElementById('nx').textContent)); await p.click('#nx'); await p.waitForSelector('#rd', { state: 'hidden' });
@@ -33,6 +39,11 @@ try {
     for (const v of b.views || []) { await p.evaluate(h => { location.hash = h; }, `${b.id}-${v.id}`); await p.waitForSelector('#view > *'); await fits(v.id); await shot(`${b.id}-${v.id}`); } }
   await p.evaluate(() => { location.hash = 'yawm'; }); await p.waitForSelector('.row.art'); await fits('yawm'); await shot('yawm');
   await p.evaluate(() => { location.hash = 'yawm-d1'; }); await p.waitForSelector('.pic.in1'); await shot('yawm-1');
+  // the install hint on an iPhone: shown once, stays away after it is closed
+  const ic = await br.newContext({ viewport: { width: 390, height: 780 }, serviceWorkers: 'allow', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), ip = await ic.newPage();
+  await ip.goto(url); await ip.waitForSelector('#hint li'); if (shots) { await ip.waitForTimeout(500); await ip.screenshot({ path: shots + '/hint.png' }); }
+  await ip.click('#hint [data-hint=later]'); await ip.reload(); await ip.waitForSelector('#inst'); await ip.waitForTimeout(2600); assert.ok(await ip.locator('#hint').isHidden());
+  await ip.click('#inst'); await ip.waitForSelector('#hint li'); await ic.close();
   // offline
   await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller); await cx.setOffline(true); srv.close(); srv.closeAllConnections();
   const q = await cx.newPage(); await q.goto(url + '#iksir-5'); await q.waitForSelector('#rd:not([hidden])'); assert.ok(await q.evaluate(async () => { await document.fonts.ready; return document.fonts.check('20px Amiri', 'ق'); }));

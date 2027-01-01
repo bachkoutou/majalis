@@ -83,3 +83,25 @@ footer{background:var(--deep);color:var(--pale);font-size:15px}footer p+p{margin
 /* links to a book's visuals */
 .views{background:var(--main);color:#fff}.views a{text-decoration:none;background:var(--chip);border-radius:16px;padding:16px 18px}.views .cols h3{color:var(--gold)}.views .cols{gap:14px}.views a:hover h3{text-decoration:underline;text-underline-offset:6px}
 .slim .in{padding-bottom:26px}
+/* splash, logo, bottom bar */
+#splash{position:fixed;inset:0;z-index:40;background:#072c2e;color:#fff;display:grid;place-content:center;justify-items:center;gap:18px;transition:opacity .35s}#splash.off{opacity:0;pointer-events:none}
+#splash svg{width:150px;animation:rise .7s cubic-bezier(.2,.8,.3,1) both}#splash p{font:700 30px/1.3 "El Messiri","Readex Pro",Tahoma,sans-serif;animation:rise .7s .12s cubic-bezier(.2,.8,.3,1) both}@keyframes rise{from{transform:translateY(14px) scale(.94);opacity:0}}
+.brand{display:flex;align-items:center;gap:14px}.brand svg{width:clamp(54px,9vw,72px);flex:none}
+body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}html{background:#072c2e}html[data-book=night]{background:#1b1848}.lib{min-height:calc(100vh - 68px)}
+#tabs{position:fixed;inset:auto 0 0 0;z-index:5;background:var(--deep);border-top:1px solid var(--chip);display:flex;justify-content:center;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#tabs a{flex:1;max-width:170px;min-height:67px;display:grid;justify-items:center;align-content:center;gap:3px;color:var(--pale);text-decoration:none;font-size:14px;line-height:1.4}#tabs svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#tabs [aria-current]{color:var(--gold);font-weight:600}#tabs [aria-current] svg{fill:color-mix(in srgb,var(--gold) 28%,transparent)}#tabs a:focus-visible{outline-offset:-4px}
+#toast{display:flex;align-items:center;gap:12px;bottom:calc(84px + env(safe-area-inset-bottom))}#toast button{min-height:40px;padding:6px 14px;background:#0c4547;color:#fff}
+/* bookmarks page */
+.marks{margin-top:22px;border-radius:22px;padding:18px 20px;background:#0c4547}.marks.night{background:#2a2668}.marks h3{font-size:18px;color:#f5c542;margin-top:16px}.marks.night h3{color:#ffd08a}
+.marks li{display:flex;align-items:center;gap:10px;border-top:1px solid #ffffff24}.marks .now{border:0;background:#f5c542;color:#2b1c00;border-radius:16px;margin-top:10px;padding-inline:16px 6px}.marks a{flex:1;padding:12px 0;text-decoration:none}
+.marks strong{font-weight:600;font-size:17px;display:block;line-height:1.5}.marks .now strong{font:700 21px/1.4 "El Messiri",sans-serif}.marks small{display:block;font-size:14.5px;color:#dbe6ea}.marks .now small{color:inherit}
+.marks button{background:none;color:inherit;font-size:14px;padding:8px 10px;text-decoration:underline;text-underline-offset:4px}
+.none{margin-top:40px;display:grid;justify-items:center;gap:14px;text-align:center}.none svg{width:64px;fill:none;stroke:#f5c542;stroke-width:1.4;stroke-linejoin:round}.none p{max-width:34ch;color:#d8ebe9}
+@media(prefers-reduced-motion:reduce){#splash,#splash *{animation:none;transition:none}}
+/* install hint */
+#hint{position:fixed;z-index:8;inset-inline:12px;bottom:calc(80px + env(safe-area-inset-bottom));margin:auto;max-width:480px;background:#fff;color:#0c2b2d;border-radius:22px;padding:18px;box-shadow:0 12px 50px #000a;display:grid;gap:14px;animation:rise .4s both;max-height:calc(100vh - 110px);overflow-y:auto}
+#hint h2{font-size:22px}#hint p{line-height:1.6}.top1{display:flex;gap:14px;align-items:center}.top1 svg{width:60px;flex:none;background:#072c2e;border-radius:15px;padding:6px}
+#hint li{display:flex;gap:14px;align-items:center;padding:10px 0;border-top:1px solid #cfdedd;line-height:1.55}#hint li svg{width:34px;flex:none;fill:none;stroke:#0a62c9;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#hint li small{display:block;color:#47686a;text-align:right}
+#hint .note{background:#e6f1f0;border-radius:12px;padding:9px 13px;font-size:15px}.acts{display:flex;gap:10px}.acts button{flex:1;background:#0c4547;color:#fff}.acts .go+button{background:#e6f1f0;color:#0c2b2d}.acts .go{background:#f5c542;color:#2b1c00}
+@media(prefers-reduced-motion:reduce){#hint{animation:none}}

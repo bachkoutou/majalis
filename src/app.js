@@ -63,16 +63,51 @@ const summary = s => `<article class="c sum">${s.v ? `<section class="steps"><h3
 let BOOKS = [], book = null, prompt = null, canInstall = false;
 const standalone = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
 const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const theme = b => { document.documentElement.dataset.book = b ? b.theme : ''; document.title = b ? b.title : 'مكتبة المجالس'; };
+const LOGO = document.querySelector('#splash svg').outerHTML;
+const theme = b => { document.documentElement.dataset.book = b ? b.theme : ''; document.title = b ? b.title : 'مكتبة المجالس'; document.querySelector('meta[name=theme-color]').content = b?.theme === 'night' ? '#1b1848' : '#072c2e'; };
 const goText = (b, t) => t.all ? 'اقرأ من جديد' : t.marked ? 'تابع من العلامة' : Object.keys(st(b).done).length ? `تابع: ${b.unit.the} ${ar(num(b, t.s))}` : 'ابدأ القراءة';
 
 const library = () => {
   theme(null); book = null;
-  const order = [...BOOKS].sort((a, b) => (st(b).last?.[2] || 0) - (st(a).last?.[2] || 0));
-  $('home').innerHTML = `<main class="lib band"><div class="in"><h1>مكتبة المجالس</h1><p class="lead">اختر كتابًا وتابع من حيث وقفت.</p><div class="shelf">${order.map(b => {
+  const order = [...BOOKS].sort((a, b) => recent(b) - recent(a));
+  $('home').innerHTML = `<main class="lib band"><div class="in"><div class="brand">${LOGO}<h1>مكتبة المجالس</h1></div><p class="lead">اختر كتابًا وتابع من حيث وقفت.</p><div class="shelf">${order.map(b => {
     const t = target(b), n = b.sessions.filter(s => st(b).done[s.id]).length;
     return `<article class="book ${b.theme}"><div class="pic" aria-hidden="true">${b.cover}</div><div class="tx"><h2><a href="#${b.id}">${ar(b.title)}</a></h2><p>${ar(b.short)}</p><p class="at">${t.marked ? `وقفت عند ${place(b, t.s, t.card)}` : n ? `أتممت ${ar(n)} من ${ar(b.sessions.length)}` : `${ar(b.sessions.length)} ${b.sessions.length > 10 && b.unit.many || b.unit.one}`}</p><div class="meter"><i style="width:${n / b.sessions.length * 100}%"></i></div><a class="btn go" data-go="${b.id}" href="#${b.id}-${t.s.id}">${goText(b, t)}</a></div></article>`;
-  }).join('')}</div>${standalone || !canInstall ? '' : prompt ? '<div class="inst"><button id="inst">ثبّت التطبيق على هذا الجهاز</button><span>يعمل بعدها دون إنترنت.</span></div>' : ios ? '<p class="inst">لتثبيت التطبيق: زر المشاركة في سفاري، ثم «إضافة إلى الشاشة الرئيسية».</p>' : ''}${saveOk ? '' : '<p class="inst">هذا المتصفح لا يسمح بحفظ موضع القراءة.</p>'}</div></main>`;
+  }).join('')}</div>${standalone || !canInstall || !(prompt || ios) ? '' : '<p class="inst"><button id="inst">ثبّت التطبيق على هذا الجهاز</button></p>'}${saveOk ? '' : '<p class="inst">هذا المتصفح لا يسمح بحفظ موضع القراءة.</p>'}</div></main>`;
+};
+
+// ---------- install hint ----------
+// iPhones give a page no install prompt, so there the hint shows the steps. Dismissing it hides it for two weeks.
+const SHARE = '<svg viewBox="0 0 24 24" aria-label="زر المشاركة" role="img"><path d="M12 15V3.500M8 7l4-3.800L16 7M8 10.500H5.500V21h13V10.500H16"/></svg>';
+const ADD = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+const hint = asked => {
+  const e = $('hint');
+  if (standalone || !canInstall || !(prompt || ios) || (!asked && (book || cur || location.hash === '#marks' || Date.now() - (S.hint || 0) < 14 * 864e5))) return;
+  e.innerHTML = `<div class="top1">${LOGO}<div><h2 id="hh">ثبّت التطبيق على هاتفك</h2><p>يفتح من الشاشة الرئيسية، ويعمل دون إنترنت.</p></div></div>${prompt ? '' : `<ol><li>${SHARE}<span>اضغط زر المشاركة في المتصفح. إن لم تجده فهو داخل زر «…».</span></li><li>${ADD}<span>اختر «إضافة إلى الشاشة الرئيسية»<small dir="ltr">Add to Home Screen</small></span></li></ol><p class="note">ثبّته قبل أن تبدأ القراءة، فالعلامات لا تنتقل من المتصفح إلى التطبيق.</p>`}<div class="acts">${prompt ? '<button class="go" data-hint="install">ثبّت الآن</button>' : ''}<button data-hint="later">${prompt ? 'ليس الآن' : 'حسنًا'}</button></div>`;
+  e.hidden = false;
+};
+$('hint').addEventListener('click', async e => {
+  const b = e.target.closest('[data-hint]'); if (!b) return;
+  $('hint').hidden = true; S.hint = Date.now(); save();
+  if (b.dataset.hint === 'install' && prompt) { const p = prompt; prompt = null; await p.prompt(); if (!book && !cur && location.hash !== '#marks') library(); }
+});
+addEventListener('appinstalled', () => { $('hint').hidden = true; prompt = null; });
+
+// ---------- bookmarks: where each reading stopped, in every book ----------
+const spot = (b, l, cls) => { const s = ses(b, l[0]); return `<li class="${cls}"><a href="#${b.id}-${s.id}" data-book="${b.id}" data-pos="${esc(l[1])}"><strong>${ar(s.t)}</strong><small>${place(b, s, l[1])}</small><small>${day(l[2])}</small></a>${cls === 'seen' ? '' : `<button data-del="${l[2]}" data-book="${b.id}" aria-label="احذف علامة: ${ar(s.t)}">حذف</button>`}</li>`; };
+const marksPage = () => {
+  theme(null); book = null;
+  const used = BOOKS.filter(b => st(b).log.length || st(b).last).sort((a, b) => recent(b) - recent(a));
+  $('home').innerHTML = `<main class="lib band"><div class="in"><h1>العلامات</h1><p class="lead">أين وقفت في كل كتاب. اضغط أي موضع لتعود إليه.</p>${used.map(b => {
+    const x = st(b), log = [...x.log].reverse(), l = x.last;
+    return `<section class="marks ${b.theme}"><h2>${ar(b.title)}</h2>${log.length ? `<ul>${spot(b, log[0], 'now')}</ul>` : ''}${l && !(log[0] && log[0][0] === l[0] && log[0][1] === l[1]) ? `<h3>آخر ما فتحت</h3><ul>${spot(b, l, 'seen')}</ul>` : ''}${log.length > 1 ? `<h3>مواضع سابقة</h3><ul>${log.slice(1, 21).map(l => spot(b, l, 'old')).join('')}</ul>` : ''}</section>`;
+  }).join('') || `<div class="none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h12V21l-6-4.500L6 21z"/></svg><p>لا علامات بعد. اضغط «وقفت هنا» أثناء القراءة، فتجد الموضع هنا.</p><a class="btn go" href="#books">اختر كتابًا</a></div>`}</div></main>`;
+};
+const recent = b => Math.max(st(b).last?.[2] || 0, mark(b)?.[2] || 0);
+const tabs = on => {
+  $('tabs').hidden = false;
+  document.querySelectorAll('[data-tab]').forEach(a => a.dataset.tab === on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const b = [...BOOKS].sort((a, b) => recent(b) - recent(a))[0], c = $('cont'); c.dataset.go = b.id; c.href = `#${b.id}-${target(b).s.id}`;
 };
 
 const road = b => {
@@ -99,8 +134,7 @@ const bookPage = b => {
 ${b.road ? `<nav id="road" aria-label="${ar(b.unit.list)}"></nav>` : ''}</div></header><main>
 ${b.views?.length ? `<section class="band views"><div class="in"><h2>طرق أخرى للكتاب</h2><div class="cols">${b.views.map(v => `<a href="#${b.id}-${v.id}"><h3>${ar(v.t)}</h3><p>${ar(v.d)}</p></a>`).join('')}</div></div></section>` : ''}
 <section class="band"><div class="in"><h2>${ar(b.unit.list)}</h2><p class="lead">${ar(b.lead)} الدائرة بجانب العنوان لتعليم ما أتممت.</p>${G.map(g => `<div class="grp"><h3>${ar(g)}</h3><div class="ses">${b.sessions.filter(s => s.g === g).map(s => { const ok = !!x.done[s.id]; return `<div class="row ${ok ? 'ok' : ''} ${s.art ? 'art' : ''}"><a href="#${b.id}-${s.id}">${s.art ? `<span class="th" aria-hidden="true">${b.art[s.art]}</span>` : `<b class="n">${ar(num(b, s))}</b>`}<span><strong>${ar(s.t)}</strong><small>${pg(s.p)} · ${mins(b, s)}</small>${m?.[0] === s.id && t.marked ? `<small class="mk">العلامة هنا: ${inSum(m[1]) ? 'الملخص' : 'البطاقة ' + ar(m[1] + 1)}</small>` : ''}</span></a><button data-done="${s.id}" aria-pressed="${ok}" aria-label="أتممت: ${ar(s.t)}"><i>${ok ? '✓' : ''}</i></button></div>`; }).join('')}</div></div>`).join('')}</div></section>
-${x.log.length ? `<section class="band" style="background:var(--wash)"><div class="in"><h2>أين وقفت كل مرة</h2><ul class="log">${x.log.slice(-8).reverse().filter(l => ses(b, l[0])).map(l => `<li><span>${ar(ses(b, l[0]).t)} · ${place(b, ses(b, l[0]), l[1])}</span><small>${day(l[2])}</small></li>`).join('')}</ul></div></section>` : ''}
-${b.about ? `<section class="band"><div class="in"><h2>ما في البطاقات</h2><div class="cols">${b.about.map(a => `<div><h3>${ar(a.h)}</h3><p>${ar(a.p)}</p></div>`).join('')}<div><h3>العلامة</h3><p>اضغط «وقفت هنا» حين تتوقف. تبقى العلامة مكانها ولو تصفحت ما بعدها، وتُحفظ على هذا الجهاز.</p></div></div></div></section>` : ''}
+${b.about ? `<section class="band"><div class="in"><h2>ما في البطاقات</h2><div class="cols">${b.about.map(a => `<div><h3>${ar(a.h)}</h3><p>${ar(a.p)}</p></div>`).join('')}<div><h3>العلامة</h3><p>اضغط «وقفت هنا» حين تتوقف. تبقى العلامة مكانها ولو تصفحت ما بعدها، وتجدها في صفحة «العلامات». تُحفظ على هذا الجهاز.</p></div></div></div></section>` : ''}
 ${b.plan ? `<section class="band dark"><div class="in"><h2>${ar(b.plan.title)}</h2><p class="lead">${ar(b.plan.lead)}</p><div class="cols">${b.plan.parts.map(p => `<div><h3>${ar(p[0])}</h3><small>${pg(p[1])}</small><p>${ar(p[2])}</p></div>`).join('')}</div></div></section>` : ''}
 </main><footer class="band"><div class="in">${(b.notes || []).map(n => `<p>${ar(n)}</p>`).join('')}</div></footer>`;
   if (b.road) road(b);
@@ -149,7 +183,7 @@ const openReader = s => {
 $('sgc').onclick = () => sum && draw(0);
 $('sgs').onclick = () => sum || draw('s0');
 const closeReader = () => { cur = null; $('toast').hidden = true; $('rd').hidden = true; document.body.style.overflow = ''; $('home').inert = false; lock?.release().catch(() => {}); lock = null; };
-let tid; const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(tid); tid = setTimeout(() => e.hidden = true, 2600); };
+let tid; const toast = (t, undo) => { const e = $('toast'), b = e.lastElementChild; e.firstElementChild.textContent = t; b.hidden = !undo; b.onclick = () => { undo(); e.hidden = true; }; e.hidden = false; clearTimeout(tid); tid = setTimeout(() => e.hidden = true, undo ? 6000 : 2600); };
 
 sc.addEventListener('scroll', () => { if (!cur || sum) return; const i = Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth); if (i !== at && i < N) { at = i; seen(); show(); } }, { passive: true });
 $('nx').onclick = () => {
@@ -172,12 +206,21 @@ $('sm').onclick = () => size(-.12); $('lg').onclick = () => size(.12); size(0);
 addEventListener('keydown', e => { if (!cur) return; if (e.key === 'ArrowLeft') { e.preventDefault(); to(at + 1); } else if (e.key === 'ArrowRight') { e.preventDefault(); to(at - 1); } else if (e.key === 'Escape') location.hash = book.id; });
 document.addEventListener('visibilitychange', awake);
 
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]'), pos = e.target.closest('[data-pos]');
+  if (go) { const b = BOOKS.find(b => b.id === go.dataset.go), t = target(b); st(b).at[t.s.id] = t.card; save(); }
+  if (pos) { const b = BOOKS.find(b => b.id === pos.dataset.book), p = pos.dataset.pos; st(b).at[pos.hash.split('-')[1]] = p[0] === 's' ? p : +p; save(); }
+});
 $('home').addEventListener('click', async e => {
-  const go = e.target.closest('[data-go]');
-  if (go) { const b = BOOKS.find(b => b.id === go.dataset.go), t = target(b); st(b).at[t.s.id] = t.card; save(); return; }
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const x = st(BOOKS.find(b => b.id === del.dataset.book)), i = x.log.findIndex(l => l[2] === +del.dataset.del), l = x.log[i], y = scrollY;
+    const redo = () => { save(); marksPage(); tabs('marks'); scrollTo(0, y); };
+    x.log.splice(i, 1); redo(); toast('حُذفت العلامة', () => { x.log.splice(i, 0, l); if (location.hash === '#marks') redo(); else save(); }); return;
+  }
   const d = e.target.closest('[data-done]');
   if (d) { const x = st(book), id = d.dataset.done; if (x.done[id]) delete x.done[id]; else x.done[id] = Date.now(); save(); const y = scrollY; bookPage(book); scrollTo(0, y); $('home').querySelector(`[data-done="${id}"]`).focus({ preventScroll: true }); return; }
-  if (e.target.closest('#inst') && prompt) { const p = prompt; prompt = null; await p.prompt(); library(); }
+  if (e.target.closest('#inst')) hint(true);
 });
 
 // ---------- a book's own visuals: shared ones live in visuals.js, a book can bring more in its folder ----------
@@ -200,7 +243,9 @@ const viewPage = async (b, v, item) => {
 const route = () => {
   const m = location.hash.match(/^#([a-z0-9]+)(?:-([a-z0-9]+))?(?:-([a-z0-9]+))?$/), b = m && BOOKS.find(b => b.id === m[1]), s = b && m[2] && ses(b, m[2]);
   const v = b && !s && m[2] && b.views?.find(v => v.id === m[2]);
-  const was = !!cur; closeReader(); redraw = null;
+  const was = !!cur; closeReader(); redraw = null; $('hint').hidden = true;
+  tabs(m?.[1] === 'marks' ? 'marks' : 'books');
+  if (m?.[1] === 'marks') { marksPage(); scrollTo(0, 0); return; }
   if (v) { scrollTo(0, 0); viewPage(b, v, m[3]); return; }
   if (!b) { library(); scrollTo(0, 0); return; }
   const same = was && book === b; const y = scrollY; bookPage(b); scrollTo(0, same ? y : 0);
@@ -209,7 +254,7 @@ const route = () => {
 addEventListener('hashchange', () => BOOKS.length && route());
 const ro = new ResizeObserver(() => { if (cur) to(at, 'auto'); else if (redraw) redraw(); else if (book?.road) road(book); });
 
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; canInstall = true; if (BOOKS.length && !book) library(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; canInstall = true; if (BOOKS.length && !book && location.hash !== '#marks') library(); if (!$('splash')) hint(); });
 (async () => {
   try {
     const list = await (await fetch('books.json')).json();
@@ -219,11 +264,11 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; c
       x.log = x.log.filter(l => has(l[0])); if (x.last && !has(x.last[0])) x.last = null;
       for (const o of [x.done, x.at]) for (const id in o) if (!has(id)) delete o[id];
     }
-    route(); ro.observe(document.body); ro.observe(sc);
-  } catch (e) { console.error(e); $('home').innerHTML = '<p class="wait">تعذّر فتح المكتبة. تحقق من الاتصال ثم أعد فتح الصفحة.</p>'; return; }
+    route(); setTimeout(() => { $('splash').classList.add('off'); setTimeout(() => $('splash').remove(), 400); }, Math.max(0, 1100 - performance.now())); ro.observe(document.body); ro.observe(sc);
+  } catch (e) { console.error(e); $('splash').remove(); $('home').innerHTML = '<p class="wait">تعذّر فتح المكتبة. تحقق من الاتصال ثم أعد فتح الصفحة.</p>'; return; }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) try {
     await navigator.serviceWorker.register('sw.js');
-    canInstall = true; if (!book) library(); navigator.storage?.persist?.().catch(() => {});
+    canInstall = true; if (!book && location.hash !== '#marks') library(); setTimeout(hint, Math.max(0, 2200 - performance.now())); navigator.storage?.persist?.().catch(() => {});
   } catch {}
 })();
 }

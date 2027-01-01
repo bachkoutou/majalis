@@ -1,6 +1,7 @@
 // Checks the books and writes the finished app to dist/. No dependencies.
 import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto';
 const root = path.dirname(new URL(import.meta.url).pathname), out = path.join(root, 'dist');
+const IPHONES = JSON.parse(fs.readFileSync(path.join(root, 'src/icons/startup.json')));
 const errors = [], need = (ok, msg) => ok || errors.push(msg);
 const FIELDS = { a: ['v', 'r'], r: ['x', 'p'], s: ['x', 'p'], h: ['x', 'p'], w: ['x', 'p'], m: ['x'], i: ['x'], l: ['i'], q: ['q', 'x'], d: ['x'], e: ['i', 'd'] };
 const THEMES = ['teal', 'night'];
@@ -12,6 +13,7 @@ const ids = JSON.parse(fs.readFileSync(path.join(root, 'books/index.json')));
 for (const id of ids) {
   const dir = path.join(root, 'books', id), b = JSON.parse(fs.readFileSync(path.join(dir, 'book.json')));
   need(b.id === id && /^[a-z0-9]+$/.test(id), `${id}: id must match its folder, a-z and 0-9 only`);
+  need(!['books', 'marks'].includes(id), `${id}: this name is used by the app`);
   need(THEMES.includes(b.theme), `${id}: theme must be one of ${THEMES}`);
   for (const f of ['title', 'subtitle', 'short', 'unit', 'labels', 'lead']) need(b[f], `${id}: missing ${f}`);
   need(b.sessions?.length, `${id}: no sessions`);
@@ -38,7 +40,10 @@ for (const id of ids) {
 }
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 fs.writeFileSync(path.join(out, 'books.json'), JSON.stringify(ids.map(i => `books/${i}.json`)));
-const files = fs.readdirSync(out, { recursive: true }).map(f => f.split(path.sep).join('/')).filter(f => fs.statSync(path.join(out, f)).isFile() && !/^sw\.js$|LICENSE/.test(f)).sort();
+const page = path.join(out, 'index.html');
+fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<!--STARTUP-->', IPHONES.map(([w, h, r]) => `<link rel="apple-touch-startup-image" media="(device-width:${w}px) and (device-height:${h}px) and (-webkit-device-pixel-ratio:${r}) and (orientation:portrait)" href="icons/startup-${w}x${h}@${r}.png">`).join('\n')));
+fs.rmSync(path.join(out, 'icons/startup.json'));
+const files = fs.readdirSync(out, { recursive: true }).map(f => f.split(path.sep).join('/')).filter(f => fs.statSync(path.join(out, f)).isFile() && !/^sw\.js$|LICENSE|startup-/.test(f)).sort();
 const h = createHash('sha256'); for (const f of files) h.update(f).update(fs.readFileSync(path.join(out, f)));
 h.update(fs.readFileSync(path.join(root, 'src/sw.js')));
 const sw = path.join(out, 'sw.js');
