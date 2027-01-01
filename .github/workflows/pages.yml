@@ -1,8 +1,11 @@
 # Puts the app on GitHub Pages, where anyone with the link can read it.
-# Runs on every push to main. Needs Settings > Pages > Source set to "GitHub Actions".
+# Runs on every push to main. If Settings > Pages > Source is "Deploy from a branch", GitHub also
+# publishes the README as the site on each push, so this runs again after that and puts the app back.
+# With Source set to "GitHub Actions" that second run never happens.
 name: Pages
 on:
   push: { branches: [main] }
+  workflow_run: { workflows: [pages build and deployment], types: [completed], branches: [main] }
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: false }
