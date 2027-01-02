@@ -10,6 +10,7 @@ const raw = fs.readFileSync(src, 'utf8'), m = raw.trimStart()[0] === '[' ? [0, r
 if (!m) { console.error('no "const D=[...]" data found in the page'); process.exit(1); }
 const clean = ({ mp, p, ...c }) => {
   const own = (p || '').replace('+', ''), [vol, page] = mp?.includes(':') ? mp.split(':') : ['1', mp];
+  if (c.k === 'n') { c.k = 'm'; c.x = c.b; delete c.b; } // narration without a quote
   return { ...c, ...(own ? { p: own } : mp ? { at: `المدارج ${vol}/${page}` } : {}) };
 };
 const file = new URL('../books/iksir/book.json', import.meta.url);

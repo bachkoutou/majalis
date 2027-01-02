@@ -15,7 +15,7 @@ try {
   await p.click('#tabs [data-tab=marks]'); await p.waitForSelector('.none');  await p.click('#tabs [data-tab=books]');
   await p.click('.book a[href="#iksir"]'); await p.waitForSelector('#road a'); await fits('book'); await shot('book');
   // bookmark card 4 of session 2, browse ahead, and check that the bookmark did not move
-  await p.click('.row a[href="#iksir-2"]'); await p.waitForSelector('#rd:not([hidden])');
+  await p.click('.row a[href="#iksir-a2"]'); await p.waitForSelector('#rd:not([hidden])');
   for (let i = 0; i < 3; i++) { await p.click('#nx'); await p.waitForFunction(n => document.getElementById('ct').textContent.startsWith(n), '٢٣٤'[i]); }
   await p.click('#mk'); assert.equal(await p.getAttribute('#mk', 'aria-pressed'), 'true'); await shot('marked');
   await p.click('#nx'); await p.waitForFunction(() => document.getElementById('ct').textContent.startsWith('٥')); assert.equal(await p.getAttribute('#mk', 'aria-pressed'), 'false');
@@ -51,6 +51,6 @@ try {
   await ip.click('#inst'); await ip.waitForSelector('#hint li'); await ic.close();
   // offline
   await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller); await cx.setOffline(true); srv.close(); srv.closeAllConnections();
-  const q = await cx.newPage(); await q.goto(url + '#iksir-5'); await q.waitForSelector('#rd:not([hidden])'); assert.ok(await q.evaluate(async () => { await document.fonts.ready; return document.fonts.check('20px Amiri', 'ق'); }));
+  const q = await cx.newPage(); await q.goto(url + '#iksir-a5'); await q.waitForSelector('#rd:not([hidden])'); assert.ok(await q.evaluate(async () => { await document.fonts.ready; return document.fonts.check('20px Amiri', 'ق'); }));
   assert.deepEqual(errs, []); console.log('smoke test passed');
 } finally { await br.close(); srv.close(); }

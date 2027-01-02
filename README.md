@@ -40,7 +40,7 @@ A session: `id` (never change or reuse it, bookmarks point to it), `t` title, `p
 | `q` | question with hidden answer | `q`, `x` |
 | `d` `e` | practical step, closing card | `x`; `i` [3 points] and `d` |
 
-A quoted card (`a`, `r`, `s`, `h`, `w`) is one piece of narration: `b` leads to the quoted words, which sit in the centre with their source, and `m` carries on after them. `b` and `m` are ours; `ms` is the source of `m`, and `who` names the speaker when it is not the book's `voice`. `at` replaces `p` when the words come from another book, such as «المدارج 1/34». A `g` card may also have `b`. A session may list its guiding questions in `w`, shown on its opening card.
+A quoted card (`a`, `r`, `s`, `h`, `w`) is one piece of narration: `b` leads to the quoted words, which sit in the centre with their source, and `m` carries on after them. `b` and `m` are ours; `ms` is the source of `m`, and `who` names the speaker when it is not the book's `voice`. `at` replaces `p` when the words come from another book, such as «المدارج 1/34». `g` and `v` cards may also have `b`. A session may list its guiding questions in `w`, shown on its opening card.
 
 Saved places are card numbers. When cards of a published book are added, moved or removed, `rev` goes up by one and `moves` records where each old card went, so bookmarks follow (`src/carry.js`). If the sessions themselves are divided anew, they all get new ids and each old card maps to `[session, card]`. The import scripts do this (`tools/moves.mjs`); by hand, run them or add both.
 

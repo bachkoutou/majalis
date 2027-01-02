@@ -55,7 +55,7 @@ const CARD = {
   i: c => box('', `${head(c)}<p class="big">${fmt(c.x)}</p>`, c),
   l: c => box('', `${head(c)}${ol(c.i, c.i.length > 7 ? 'two' : '', c.n)}`, c),
   q: (c, b) => box('', `${tag(b.labels.q)}<p class="big">${fmt(c.q)}</p><button class="sh" aria-expanded="false">أظهر الجواب</button><div class="ans" hidden><p>${fmt(c.x)}</p>${c.w ? `<p>«${fmt(c.w)}»</p>` : ''}${c.i ? ol(c.i) : ''}</div>`, c),
-  v: c => box('', `${head(c)}${steps(c.s)}`, c),
+  v: c => box(c.b ? 'nar' : '', `${head(c)}${talk(c.b)}${steps(c.s)}`, c),
   g: (c, b) => box(c.b ? 'nar' : '', `${head(c)}${talk(c.b)}<div class="vz">${window.VISUALS[c.type](c.d, { ar, fmt, book: b })}${c.x ? `<p class="cap">${fmt(c.x)}</p>` : ''}</div>`, c),
   d: (c, b) => box('e', `${tag(b.labels.do)}<p class="big">${fmt(c.x)}</p>`, c),
   e: (c, b) => box('e', `${tag(b.unit.close)}<h2>ثلاث تبقى معنا</h2>${ol(c.i)}<p class="do"><b>${b.labels.do}: </b>${fmt(c.d)}</p>`, c),
