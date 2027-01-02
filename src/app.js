@@ -51,10 +51,11 @@ const CARD = {
   l: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}${ol(c.i, c.i.length > 7 ? 'two' : '', c.n)}`, c),
   q: (c, b) => box('', `${tag(b.labels.q)}<p class="big">${fmt(c.q)}</p><button class="sh" aria-expanded="false">أظهر الجواب</button><div class="ans" hidden><p>${fmt(c.x)}</p>${c.w ? `<p>«${fmt(c.w)}»</p>` : ''}${c.i ? ol(c.i) : ''}</div>`, c),
   v: c => box('', `${tag('خطوات', pg(c.p))}${head(c)}${steps(c.s)}`, c),
+  g: (c, b) => box('', `${tag('صورة للفهم', pg(c.p))}${head(c)}<div class="vz">${window.VISUALS[c.type](c.d, { ar, fmt, book: b })}${c.x ? `<p class="cap">${fmt(c.x)}</p>` : ''}</div>`, c),
   d: (c, b) => box('e', `${tag(b.labels.do)}<p class="big">${fmt(c.x)}</p>`, c),
   e: (c, b) => box('e', `${tag(b.unit.close)}<h2>ثلاث تبقى معنا</h2>${ol(c.i)}<p class="do"><b>${b.labels.do}: </b>${fmt(c.d)}</p>`, c),
 };
-const words = (b, s) => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.d, b.aloud ? '' : c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
+const words = (b, s) => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.k === 'g' ? '' : c.d, b.aloud ? '' : c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
 // 85 words a minute aloud, without our explanations; 130 for silent reading, with them
 const mins = (b, s) => { const m = Math.max(2, Math.round(words(b, s) / (b.aloud ? 85 : 130))); return m === 2 ? 'نحو دقيقتين' : `نحو ${ar(m)} ${m > 10 ? 'دقيقة' : 'دقائق'}`; };
 const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع، دون الشرح المبسّط' : 'للقراءة'}.</p></div>`;
@@ -133,8 +134,7 @@ const bookPage = b => {
   $('home').innerHTML = `<header class="hero"><div class="in"><a class="back" href="#books">المكتبة</a><h1>${ar(b.title)}</h1><p>${ar(b.subtitle)}</p>${b.intro ? `<a class="btn alt ab" href="#${b.id}-about">عن الكتاب ومن كتبه</a>` : ''}
 <div class="stop"><div>${info}</div><div><a class="btn go" data-go="${b.id}" href="#${b.id}-${t.s.id}">${goText(b, t)}</a>${other ? `<a class="btn alt" href="#${b.id}-${L[0]}">آخر ما تصفحت: ${b.unit.the} ${ar(num(b, ses(b, L[0])))}</a>` : ''}</div></div>
 ${b.road ? `<nav id="road" aria-label="${ar(b.unit.list)}"></nav>` : ''}</div></header><main>
-${b.views?.length ? `<section class="band views"><div class="in"><h2>طرق أخرى للكتاب</h2><div class="cols">${b.views.map(v => `<a href="#${b.id}-${v.id}"><h3>${ar(v.t)}</h3><p>${ar(v.d)}</p></a>`).join('')}</div></div></section>` : ''}
-<section class="band"><div class="in"><h2>${ar(b.unit.list)}</h2><p class="lead">${ar(b.lead)} الدائرة بجانب العنوان لتعليم ما أتممت.</p>${G.map(g => `<div class="grp"><h3>${ar(g)}</h3><div class="ses">${b.sessions.filter(s => s.g === g).map(s => { const ok = !!x.done[s.id]; return `<div class="row ${ok ? 'ok' : ''} ${s.art ? 'art' : ''}"><a href="#${b.id}-${s.id}">${s.art ? `<span class="th" aria-hidden="true">${b.art[s.art]}</span>` : `<b class="n">${ar(num(b, s))}</b>`}<span><strong>${ar(s.t)}</strong><small>${pg(s.p)} · ${mins(b, s)}</small>${m?.[0] === s.id && t.marked ? `<small class="mk">العلامة هنا: البطاقة ${ar(clampTo(m[1], s) + 1)}</small>` : ''}</span></a><button data-done="${s.id}" aria-pressed="${ok}" aria-label="أتممت: ${ar(s.t)}"><i>${ok ? '✓' : ''}</i></button></div>`; }).join('')}</div></div>`).join('')}</div></section>
+<section class="band"><div class="in"><h2>${ar(b.unit.list)}</h2><p class="lead">${ar(b.lead)} الدائرة بجانب العنوان لتعليم ما أتممت.</p>${G.map(g => `<div class="grp"><h3>${ar(g)}</h3><div class="ses">${b.sessions.filter(s => s.g === g).map(s => { const ok = !!x.done[s.id]; return `<div class="row ${ok ? 'ok' : ''}"><a href="#${b.id}-${s.id}"><b class="n">${ar(num(b, s))}</b><span><strong>${ar(s.t)}</strong><small>${pg(s.p)} · ${mins(b, s)}</small>${m?.[0] === s.id && t.marked ? `<small class="mk">العلامة هنا: البطاقة ${ar(clampTo(m[1], s) + 1)}</small>` : ''}</span></a><button data-done="${s.id}" aria-pressed="${ok}" aria-label="أتممت: ${ar(s.t)}"><i>${ok ? '✓' : ''}</i></button></div>`; }).join('')}</div></div>`).join('')}</div></section>
 ${b.about ? `<section class="band"><div class="in"><h2>ما في البطاقات</h2><div class="cols">${b.about.map(a => `<div><h3>${ar(a.h)}</h3><p>${ar(a.p)}</p></div>`).join('')}<div><h3>العلامة</h3><p>اضغط «وقفت هنا» حين تتوقف. تبقى العلامة مكانها ولو تصفحت ما بعدها، وتجدها في صفحة «العلامات». تُحفظ على هذا الجهاز.</p></div></div></div></section>` : ''}
 ${b.plan ? `<section class="band dark"><div class="in"><h2>${ar(b.plan.title)}</h2><p class="lead">${ar(b.plan.lead)}</p><div class="cols">${b.plan.parts.map(p => `<div><h3>${ar(p[0])}</h3><small>${pg(p[1])}</small><p>${ar(p[2])}</p></div>`).join('')}</div></div></section>` : ''}
 </main><footer class="band"><div class="in">${(b.notes || []).map(n => `<p>${ar(n)}</p>`).join('')}</div></footer>`;
@@ -219,30 +219,12 @@ $('home').addEventListener('click', async e => {
   if (e.target.closest('#inst')) hint(true);
 });
 
-// ---------- a book's own visuals: shared ones live in visuals.js, a book can bring more in its folder ----------
-let redraw = null;
-const loaded = new Set();
-const bring = async b => {
-  if (!b.own || loaded.has(b.id)) return; loaded.add(b.id);
-  await Promise.all(b.own.map(f => new Promise((ok, no) => { const css = f.endsWith('.css'), e = document.createElement(css ? 'link' : 'script'); if (css) { e.rel = 'stylesheet'; e.href = f; } else e.src = f; e.onload = ok; e.onerror = () => { loaded.delete(b.id); no(new Error(f)); }; document.head.append(e); })));
-};
-const viewPage = async (b, v, item) => {
-  theme(b); book = b;
-  $('home').innerHTML = `<header class="hero slim"><div class="in"><a class="back" href="#${b.id}">${ar(b.title)}</a><h1>${ar(v.t)}</h1><p>${ar(v.d)}</p></div></header><main id="view"></main>`;
-  const here = location.hash;
-  try { await bring(b); } catch (e) { console.error(e); $('view').innerHTML = '<p class="wait">تعذّر تحميل هذا العرض.</p>'; return; }
-  if (location.hash !== here) return;
-  redraw = window.VISUALS[v.type]($('view'), { book: b, view: v, item, state: st(b), save, ar, fmt, pg }) || null;
-};
-
-// ---------- routing: #iksir is a book, #iksir-3 its session 3, #yawm-map one of its visuals, #yawm-cards-5 an item in it ----------
+// ---------- routing: #iksir is a book, #iksir-3 its session 3, #iksir-about its introduction ----------
 const route = () => {
   const m = location.hash.match(/^#([a-z0-9]+)(?:-([a-z0-9]+))?(?:-([a-z0-9]+))?$/), b = m && BOOKS.find(b => b.id === m[1]), s = b && m[2] && ses(b, m[2]);
-  const v = b && !s && m[2] && b.views?.find(v => v.id === m[2]);
-  const was = !!cur; closeReader(); redraw = null; $('hint').hidden = true;
+  const was = !!cur; closeReader(); $('hint').hidden = true;
   tabs(m?.[1] === 'marks' ? 'marks' : 'books');
   if (m?.[1] === 'marks') { marksPage(); scrollTo(0, 0); return; }
-  if (v) { scrollTo(0, 0); viewPage(b, v, m[3]); return; }
   if (s && s === b.sessions[0] && fresh(b)) { location.replace('#' + b.id + '-about'); return; } // a new book opens on its introduction
   if (b && b.intro && m[2] === 'about') { introPage(b); scrollTo(0, 0); return; }
   if (!b) { library(); scrollTo(0, 0); return; }
@@ -250,7 +232,7 @@ const route = () => {
   if (s) openReader(s);
 };
 addEventListener('hashchange', () => BOOKS.length && route());
-const ro = new ResizeObserver(() => { if (cur) to(at, 'auto'); else if (redraw) redraw(); else if (book?.road) road(book); });
+const ro = new ResizeObserver(() => { if (cur) to(at, 'auto'); else if (book?.road) road(book); });
 
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; canInstall = true; if (BOOKS.length && !book && location.hash !== '#marks') library(); if (!$('splash')) hint(); });
 (async () => {

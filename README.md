@@ -22,7 +22,7 @@ Every push to `main` updates the site through GitHub Pages. `dist/` is a plain s
 2. Add the id to `books/index.json`.
 3. Run `node build.mjs`. It lists anything missing.
 
-`book.json`: `title`, `subtitle`, `short`, `theme` (`teal` or `night`, colours in `src/app.css`), `unit` and `labels` (what a session is called), `sessions`, and optionally `road` (the path of stations), `about`, `plan`, `notes`, `views`.
+`book.json`: `title`, `subtitle`, `short`, `theme` (`teal` or `night`, colours in `src/app.css`), `unit` and `labels` (what a session is called), `sessions`, and optionally `road` (the path of stations), `about`, `plan`, `notes`.
 
 `intro.json` is the «عن الكتاب» page, shown before the first session: `o` what the book is, `chain` who says what `[[name, detail]]`, `s` sections `[{h, p, x}]`, `src` sources.
 
@@ -35,6 +35,7 @@ A session: `id` (never change or reuse it, bookmarks point to it), `t` title, `p
 | `w` | short quotation | `p`, `x`, `s` who said it |
 | `m` | our prose explanation or summary | `h`, `p`, `x`; blank line = new paragraph |
 | `i` `l` | one idea, a list | `h`, `p`, `x` or `i` [items] |
+| `g` | visual, see below | `h`, `type`, `d` |
 | `v` | step diagram | `h`, `p`, `s` [[step, detail]] |
 | `q` | question with hidden answer | `q`, `x` |
 | `d` `e` | practical step, closing card | `x`; `i` [3 points] and `d` |
@@ -45,10 +46,19 @@ Saved places are card numbers. When cards of a published book are added, moved o
 
 ## Visuals
 
-What stays the same in every book: navigation, type, card layout, bookmark, colours from the theme. What can differ: the visuals, listed in `views` as `{id, type, t, d, data}`, where `data` is a JSON file in the book's folder.
+Every book opens the same way: its introduction, where you stopped, the path, then the sessions in order. Visuals are cards inside a session, `{"k":"g","type":…,"h":…,"p":…,"x":caption,"d":data}`, used where they help.
 
-- Shared types, in `src/visuals.js`: `map` (mind map) and `deck` (picture cards and self-test; without `items` it collects the book's `q` cards).
-- A book can bring its own in `books/<id>/visuals.js` and `visuals.css`, loaded only when opened. See `day` in `books/yawm`.
+| `type` | Data `d` |
+|---|---|
+| `map` mind map | `core`, `b` [[branch, [leaves]]] |
+| `day` sky of the day | `on` [times lit], `n` [[time, text]] |
+| `bars` one bar in proportion | `b` [[label, size, detail, lit]] |
+| `pairs` what leads to what | `b` [[from, to]] |
+| `count` squares | `b` [[label, number]] |
+| `compare` two sides | `b` [[title, [points]], …] |
+| `pic` illustration | `art`, a file in the book's `art/` |
+
+To add a type, add a function to `src/visuals.js` and its style to `src/visuals.css`.
 
 ## Saved reading
 

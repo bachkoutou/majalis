@@ -1,49 +1,21 @@
 'use strict';
-// Visuals any book can use. Each is VISUALS[type](element, { book, view, item, state, save, ar, fmt, pg })
-// and may return a function that redraws it when the screen size changes.
+// Visual cards, for any book: a card { k: 'g', type, h, p, x, d } draws VISUALS[type](d, { ar, fmt, book }).
 window.VISUALS = {
-  // Mind map. view.core: [title, small]; view.branches: [{ t, leaves: [{ t, m, to }] }], `to` is a page such as "cards-3" or a session id.
-  map(el, { book, view, ar }) {
-    const half = Math.ceil(view.branches.length / 2);
-    const br = (b, k) => `<div class="br g${k % 6 + 1}" data-k="${k}"><div class="lv">${b.leaves.map(l => `<a href="#${book.id}-${l.to}"><b>${ar(l.t)}</b>${l.m ? ' · ' + ar(l.m) : ''}</a>`).join('')}</div><div class="hd">${ar(b.t)}</div></div>`;
-    el.innerHTML = `<section class="band"><div class="in"><div class="map"><svg aria-hidden="true"></svg><div class="side r">${view.branches.slice(0, half).map(br).join('')}</div><div class="core">${ar(view.core[0])}<small>${ar(view.core[1])}</small></div><div class="side l">${view.branches.slice(half).map((b, i) => br(b, i + half)).join('')}</div></div></div></section>`;
-    const m = el.querySelector('.map'), v = m.querySelector('svg');
-    const draw = () => {
-      if (getComputedStyle(v).display === 'none') return;
-      const o = m.getBoundingClientRect(), R = e => { const r = e.getBoundingClientRect(); return { l: r.left - o.left, r: r.right - o.left, y: r.top - o.top + r.height / 2 }; }, c = R(m.querySelector('.core'));
-      const cv = (x, y, X, Y, w) => `<path style="stroke:var(--c);stroke-width:${w}" d="M${x} ${y}C${(x + X) / 2} ${y} ${(x + X) / 2} ${Y} ${X} ${Y}"/>`;
-      v.innerHTML = [...m.querySelectorAll('.br')].map(b => {
-        const q = +b.dataset.k < half, d = R(b.querySelector('.hd'));
-        return `<g class="${b.className.match(/g\d/)[0]}">${cv(q ? c.r - 8 : c.l + 8, c.y, q ? d.l : d.r, d.y, 5)}${[...b.querySelectorAll('.lv a')].map(a => { const e = R(a); return cv(q ? d.r : d.l, d.y, q ? e.l : e.r, e.y, 2); }).join('')}</g>`;
-      }).join('');
-    };
-    draw(); document.fonts?.ready.then(draw);
-    return draw;
+  // { core, b: [[branch, [leaf, ...]], ...] }
+  map: (d, { fmt }) => `<div class="vmap"><p class="core">${fmt(d.core)}</p><div class="brs">${d.b.map((b, i) => `<div class="g${i % 6 + 1}"><b>${fmt(b[0])}</b><ul>${b[1].map(l => `<li>${fmt(l)}</li>`).join('')}</ul></div>`).join('')}</div></div>`,
+  // { on: [time, ...], n: [[time, text], ...] }
+  day: (d, { fmt }) => {
+    const T = [['الفجر', 7, 64], ['الضحى', 19, 42], ['الظهر', 31, 20], ['العصر', 44, 38], ['المغرب', 56, 62], ['العشاء', 69, 40, 1], ['القيام', 81, 18, 1], ['السحر', 93, 46, 1]], on = d.on || [];
+    return `<div class="vday"><svg viewBox="0 0 600 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 90V52q90-26 200-8t200-6 200 4v48z" fill="#1b184866"/><path d="M0 90V70h60V54h56v16h60V48h20v22h80V58h60v12h70V50h60v20h74V56h60v14h60v20z" fill="#1b1848"/></svg>${T.map(t => `<span class="${t[3] ? 'mn' : ''} ${on.includes(t[0]) ? 'on' : ''}" style="right:${t[1]}%;top:${t[2]}%"><i></i>${t[0]}</span>`).join('')}</div>${d.n?.length ? `<dl class="vn">${d.n.map(n => `<div><dt>${fmt(n[0])}</dt><dd>${fmt(n[1])}</dd></div>`).join('')}</dl>` : ''}`;
   },
-
-  // Cards to browse or to test yourself with. view.items: [{ id, g, t, p, q, idea, w, ws, i, do, art }].
-  // Without items, it gathers the question cards of all the book's sessions.
-  deck(el, { book, view, item, state, save, ar, fmt, pg }) {
-    const known = state.known ||= {};
-    const items = view.items || book.sessions.flatMap(s => s.c.filter(c => c.k === 'q').map((c, i) => ({ id: `${s.id}q${i}`, g: s.g, t: s.t, p: s.p, q: c.q, idea: c.x, to: s.id })));
-    const G = [...new Set(items.map(x => x.g))]; let test = !view.items, g = -1;
-    el.innerHTML = `<section class="band"><div class="in"><div class="tools"><button data-g="-1">الكل</button>${G.map((t, i) => `<button data-g="${i}">${ar(t)}</button>`).join('')}</div><div class="tools"><button class="test">اختبر نفسك</button><span role="status"></span></div><div class="deck">${items.map(x => { const k = G.indexOf(x.g) % 6 + 1; return `<article id="v-${x.id}" class="g${k}" data-g="${G.indexOf(x.g)}">${x.art ? `<div class="art" aria-hidden="true">${book.art[x.art]}</div>` : ''}<div class="bd"><div class="tag"><span>${ar(x.g)}</span><span>${pg(x.p)}</span></div><h3>${ar(x.t)}</h3><p class="ask">${fmt(x.q)}</p><button class="see">أظهر الجواب</button><div class="re"><p>${fmt(x.idea)}</p>${x.w ? `<blockquote>«${fmt(x.w)}»<small>${ar(x.ws)}</small></blockquote>` : ''}${x.i ? `<ul>${x.i.map(t => `<li>${fmt(t)}</li>`).join('')}</ul>` : ''}${x.do ? `<p class="act"><b>خطوة عملية:</b> ${fmt(x.do)}</p>` : ''}${x.to ? `<a href="#${book.id}-${x.to}">افتح ${book.unit.the}</a>` : ''}<button class="know" data-id="${x.id}"></button></div></div></article>`; }).join('')}</div></div></section>`;
-    const D = el.querySelector('.deck'), A = [...D.children], paint = () => {
-      D.classList.toggle('test', test); el.querySelector('.test').setAttribute('aria-pressed', test);
-      el.querySelectorAll('.tools [data-g]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.g === g));
-      A.forEach(a => a.hidden = g >= 0 && +a.dataset.g !== g);
-      D.querySelectorAll('.know').forEach(b => { const on = !!known[b.dataset.id]; b.setAttribute('aria-pressed', on); b.textContent = on ? 'أتقنتها' : 'علّمها متقنة'; });
-      const n = items.filter(x => known[x.id]).length; el.querySelector('[role=status]').textContent = n ? `أتقنت ${ar(n)} من ${ar(items.length)}` : '';
-    };
-    el.onclick = e => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.g) g = +b.dataset.g;
-      else if (b.className === 'test') { test = !test; A.forEach(a => a.classList.remove('open')); }
-      else if (b.className === 'see') b.closest('article').classList.add('open');
-      else if (b.dataset.id) { if (known[b.dataset.id]) delete known[b.dataset.id]; else known[b.dataset.id] = 1; save(); }
-      paint();
-    };
-    paint();
-    const a = item && el.querySelector('#v-' + item); if (a) { a.classList.add('open', 'hit'); a.scrollIntoView({ block: 'start' }); }
-  },
+  // { b: [[label, size, detail, lit], ...] }
+  bars: (d, { fmt }) => `<div class="vbars">${d.b.map(b => `<div class="${b[3] ? 'on' : ''}" style="flex:${+b[1]}"><b>${fmt(b[0])}</b>${b[2] ? `<span>${fmt(b[2])}</span>` : ''}</div>`).join('')}</div>`,
+  // { b: [[from, to], ...] }
+  pairs: (d, { fmt }) => `<div class="vpairs">${d.b.map(b => `<div><span>${fmt(b[0])}</span><svg viewBox="0 0 24 24" aria-label="ثم" role="img"><path d="M20 12H5M11 6l-6 6 6 6"/></svg><b>${fmt(b[1])}</b></div>`).join('')}</div>`,
+  // { b: [[label, number], ...] }
+  count: (d, { ar, fmt }) => `<div class="vcount" aria-hidden="true">${d.b.map((b, i) => `<i class="n${i % 4}"></i>`.repeat(+b[1])).join('')}</div><ul class="vkey">${d.b.map((b, i) => `<li><i class="n${i % 4}"></i><b>${ar(b[1])}</b> ${fmt(b[0])}</li>`).join('')}</ul>`,
+  // { b: [[title, [point, ...]], [title, [point, ...]]] }
+  compare: (d, { fmt }) => `<div class="vcmp">${d.b.map((b, i) => `<div class="n${i}"><h3>${fmt(b[0])}</h3><ul>${b[1].map(x => `<li>${fmt(x)}</li>`).join('')}</ul></div>`).join('')}</div>`,
+  // { art }
+  pic: (d, { book }) => `<div class="pic in1">${book.art[d.art]}</div>`,
 };
