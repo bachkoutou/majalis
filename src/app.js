@@ -130,7 +130,7 @@ const bookPage = b => {
     : t.all ? '<strong>أتممت الكتاب كله، بارك الله فيك</strong>'
     : `<small>${Object.keys(x.done).length ? 'التالي' : 'البداية'}</small><strong>${ar(t.s.t)}</strong><small>${b.unit.the} ${ar(num(b, t.s))} · ${mins(b, t.s)}</small>`;
   const G = [...new Set(b.sessions.map(s => s.g))];
-  $('home').innerHTML = `<header class="hero"><div class="in"><a class="back" href="#books">المكتبة</a><h1>${ar(b.title)}</h1><p>${ar(b.subtitle)}</p>${b.intro ? `<a class="btn alt ab" href="#${b.id}-about">عن الكتاب ومؤلفه</a>` : ''}
+  $('home').innerHTML = `<header class="hero"><div class="in"><a class="back" href="#books">المكتبة</a><h1>${ar(b.title)}</h1><p>${ar(b.subtitle)}</p>${b.intro ? `<a class="btn alt ab" href="#${b.id}-about">عن الكتاب ومن كتبه</a>` : ''}
 <div class="stop"><div>${info}</div><div><a class="btn go" data-go="${b.id}" href="#${b.id}-${t.s.id}">${goText(b, t)}</a>${other ? `<a class="btn alt" href="#${b.id}-${L[0]}">آخر ما تصفحت: ${b.unit.the} ${ar(num(b, ses(b, L[0])))}</a>` : ''}</div></div>
 ${b.road ? `<nav id="road" aria-label="${ar(b.unit.list)}"></nav>` : ''}</div></header><main>
 ${b.views?.length ? `<section class="band views"><div class="in"><h2>طرق أخرى للكتاب</h2><div class="cols">${b.views.map(v => `<a href="#${b.id}-${v.id}"><h3>${ar(v.t)}</h3><p>${ar(v.d)}</p></a>`).join('')}</div></div></section>` : ''}
