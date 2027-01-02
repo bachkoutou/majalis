@@ -13,7 +13,7 @@ const day = t => new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric'
 // b[bookId] = { done:{sessionId:time}, at:{sessionId:card}, last:[sessionId,card,time], log:[[sessionId,card,time],...] }
 // The newest log entry is the bookmark. `last` only records browsing, so preparing ahead never moves the bookmark.
 const KEY = 'majalis-v1';
-let S = { k: 1, more: true, b: {} };
+let S = { k: 1, b: {} };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 let saveOk = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { saveOk = false; } };
@@ -37,28 +37,33 @@ const place = (b, s, card) => `${b.unit.the} ${ar(num(b, s))}، البطاقة $
 // ---------- cards ----------
 const tag = (a, b) => `<div class="tag"><b>${a}</b><span>${b || ''}</span></div>`;
 const ol = (items, cls = '', n) => `<ol class="${cls}">${items.map((t, i) => `<li><b>${ar(n ? n[i] : i + 1)}</b><span>${fmt(t)}</span></li>`).join('')}</ol>`;
-const extra = c => c.m && c.k !== 'm' ? `<details class="ex"${S.more ? ' open' : ''}><summary>شرح مبسّط، ليس من نص الكتاب</summary><div>${paras(c.m)}${c.ms ? `<small>${ar([].concat(c.ms).join('، '))}</small>` : ''}</div></details>` : '';
-const head = c => c.h ? `<h2>${ar(c.h)}</h2>` : '';
-const box = (cls, inner, c) => `<div class="c ${cls}">${inner}${extra(c)}</div>`;
+// A card is one piece of narration: `b` leads to the quoted words, which sit in the centre with their source, and `m` carries on.
+const talk = (x, src) => x ? `<div class="pr">${paras(x)}${src ? `<small>${ar([].concat(src).join('، '))}</small>` : ''}</div>` : '';
+const head = c => c.h || c.p ? `<div class="hd">${c.h ? `<h2>${ar(c.h)}</h2>` : '<span></span>'}<small>${pg(c.p)}</small></div>` : '';
+const box = (cls, inner, c) => `<div class="c ${cls}">${inner}</div>`;
+const quote = (c, cls, words, src) => box('nar', `${head(c)}${talk(c.b)}<figure class="qt ${cls}">${words}${src ? `<figcaption>${src}</figcaption>` : ''}</figure>${talk(c.m, c.ms)}`);
 const CARD = {
-  a: c => box('a', `${tag('قال الله تعالى', ar(c.r))}<p class="aya">${c.v.map(v => `${esc(v[0])} <i>﴿${ar(v[1])}﴾</i>`).join(' ')}</p>${c.n ? `<p class="n">${fmt(c.n)}</p>` : ''}`, c),
-  r: c => box('', `${tag('من نص الكتاب', pg(c.p))}${head(c)}<p class="x">${fmt(c.x)}</p>`, c),
-  s: c => box('', `${tag('قصة ومثل من نص الكتاب', pg(c.p))}${head(c)}<p class="x">${fmt(c.x)}</p>`, c),
-  h: c => box('h', `${tag('حديث', pg(c.p))}${head(c)}<p class="x">${fmt(c.x)}</p>${c.s ? `<p class="n">${ar(c.s)}</p>` : ''}`, c),
-  w: c => box('a', `${tag('شاهد من الكتاب', pg(c.p))}<p class="x">«${fmt(c.x)}»</p>${c.s ? `<p class="n">${ar(c.s)}</p>` : ''}`, c),
-  m: c => box('', `${tag('شرح وتلخيص', pg(c.p))}${head(c)}<div class="pr">${paras(c.x)}</div>${c.ms ? `<p class="n">${ar([].concat(c.ms).join('، '))}</p>` : ''}`, c),
-  i: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}<p class="big">${fmt(c.x)}</p>`, c),
-  l: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}${ol(c.i, c.i.length > 7 ? 'two' : '', c.n)}`, c),
+  a: c => { // `n` is a short caption; it serves as the title when there is none
+    const [, n, p] = (c.n || '').match(/^(.*?)(?: \(ص ([\d-]+)\))?$/), short = n.length < 48;
+    return quote({ ...c, h: c.h || (short ? n : ''), p: c.p || p, m: [!c.h && short ? '' : n, c.m].filter(Boolean).join('\n\n') }, 'ay', `<p class="aya">${c.v.map(v => `${esc(v[0])} <i>﴿${ar(v[1])}﴾</i>`).join(' ')}</p>`, ar(c.r));
+  },
+  r: (c, b) => quote(c, 'bk', `<p class="x">${fmt(c.x)}</p>`, ar(c.who || b.voice)),
+  s: (c, b) => quote(c, 'bk', `<p class="x">${fmt(c.x)}</p>`, ar(c.who || b.voice)),
+  h: c => quote(c, 'hd1', `<p class="x">${fmt(c.x)}</p>`, ar([c.who, c.s].filter(Boolean).join('. '))),
+  w: c => quote(c, 'bk', `<p class="x">«${fmt(c.x)}»</p>`, ar(c.s || '')),
+  m: c => box('nar', `${head(c)}${talk(c.x, c.ms)}`),
+  i: c => box('', `${head(c)}<p class="big">${fmt(c.x)}</p>`, c),
+  l: c => box('', `${head(c)}${ol(c.i, c.i.length > 7 ? 'two' : '', c.n)}`, c),
   q: (c, b) => box('', `${tag(b.labels.q)}<p class="big">${fmt(c.q)}</p><button class="sh" aria-expanded="false">أظهر الجواب</button><div class="ans" hidden><p>${fmt(c.x)}</p>${c.w ? `<p>«${fmt(c.w)}»</p>` : ''}${c.i ? ol(c.i) : ''}</div>`, c),
-  v: c => box('', `${tag('خطوات', pg(c.p))}${head(c)}${steps(c.s)}`, c),
-  g: (c, b) => box('', `${tag('صورة للفهم', pg(c.p))}${head(c)}<div class="vz">${window.VISUALS[c.type](c.d, { ar, fmt, book: b })}${c.x ? `<p class="cap">${fmt(c.x)}</p>` : ''}</div>`, c),
+  v: c => box('', `${head(c)}${steps(c.s)}`, c),
+  g: (c, b) => box('', `${head(c)}<div class="vz">${window.VISUALS[c.type](c.d, { ar, fmt, book: b })}${c.x ? `<p class="cap">${fmt(c.x)}</p>` : ''}</div>`, c),
   d: (c, b) => box('e', `${tag(b.labels.do)}<p class="big">${fmt(c.x)}</p>`, c),
   e: (c, b) => box('e', `${tag(b.unit.close)}<h2>ثلاث تبقى معنا</h2>${ol(c.i)}<p class="do"><b>${b.labels.do}: </b>${fmt(c.d)}</p>`, c),
 };
-const words = (b, s) => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.k === 'g' ? '' : c.d, b.aloud ? '' : c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
-// 85 words a minute aloud, without our explanations; 130 for silent reading, with them
+const words = (b, s) => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.k === 'g' ? '' : c.d, c.b, c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
+// words a minute: 85 aloud, 130 in silence
 const mins = (b, s) => { const m = Math.max(2, Math.round(words(b, s) / (b.aloud ? 85 : 130))); return m === 2 ? 'نحو دقيقتين' : `نحو ${ar(m)} ${m > 10 ? 'دقيقة' : 'دقائق'}`; };
-const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع، دون الشرح المبسّط' : 'للقراءة'}.</p></div>`;
+const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع' : 'للقراءة'}.</p></div>`;
 
 
 // ---------- pages ----------
@@ -193,7 +198,6 @@ $('mk').onclick = () => {
   save(); show();
 };
 sc.addEventListener('click', e => { const b = e.target.closest('.sh'); if (!b) return; const a = b.nextElementSibling; a.hidden = !a.hidden; b.setAttribute('aria-expanded', !a.hidden); b.textContent = a.hidden ? 'أظهر الجواب' : 'أخفِ الجواب'; });
-sc.addEventListener('click', e => { const s = e.target.closest('summary'); if (!s) return; e.preventDefault(); S.more = !s.parentElement.open; save(); sc.querySelectorAll('.ex').forEach(d => d.open = S.more); });
 const size = d => { S.k = Math.max(.8, Math.min(1.9, Math.round((S.k + d) * 100) / 100)); document.documentElement.style.setProperty('--k', S.k); if (d) save(); };
 $('sm').onclick = () => size(-.12); $('lg').onclick = () => size(.12); size(0);
 addEventListener('keydown', e => { if (!cur) return; if (e.key === 'ArrowLeft') { e.preventDefault(); to(at + 1); } else if (e.key === 'ArrowRight') { e.preventDefault(); to(at - 1); } else if (e.key === 'Escape') location.hash = book.id; });

@@ -16,6 +16,8 @@ window.VISUALS = {
   count: (d, { ar, fmt }) => `<div class="vcount" aria-hidden="true">${d.b.map((b, i) => `<i class="n${i % 4}"></i>`.repeat(+b[1])).join('')}</div><ul class="vkey">${d.b.map((b, i) => `<li><i class="n${i % 4}"></i><b>${ar(b[1])}</b> ${fmt(b[0])}</li>`).join('')}</ul>`,
   // { b: [[title, [point, ...]], [title, [point, ...]]] }
   compare: (d, { fmt }) => `<div class="vcmp">${d.b.map((b, i) => `<div class="n${i}"><h3>${fmt(b[0])}</h3><ul>${b[1].map(x => `<li>${fmt(x)}</li>`).join('')}</ul></div>`).join('')}</div>`,
+  // { svg }: a drawing of our own, in currentColor
+  svg: (d) => `<div class="vsvg">${d.svg}</div>`,
   // { art }
   pic: (d, { book }) => `<div class="pic in1">${book.art[d.art]}</div>`,
 };

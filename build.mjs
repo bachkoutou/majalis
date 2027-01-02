@@ -16,7 +16,7 @@ for (const id of ids) {
   need(b.id === id && /^[a-z0-9]+$/.test(id), `${id}: id must match its folder, a-z and 0-9 only`);
   need(!['books', 'marks'].includes(id), `${id}: this name is used by the app`);
   need(THEMES.includes(b.theme), `${id}: theme must be one of ${THEMES}`);
-  for (const f of ['title', 'subtitle', 'short', 'unit', 'labels', 'lead']) need(b[f], `${id}: missing ${f}`);
+  for (const f of ['title', 'subtitle', 'short', 'unit', 'labels', 'lead', 'voice']) need(b[f], `${id}: missing ${f}`);
   need(b.sessions?.length, `${id}: no sessions`);
   need(new Set(b.sessions.map(s => s.id)).size === b.sessions.length, `${id}: session ids repeat`);
   for (let r = 1; r < (b.rev || 1); r++) need(b.moves?.[r], `${id}: no moves from revision ${r}`);
@@ -25,7 +25,7 @@ for (const id of ids) {
     const w = `${id} session ${s.id}`;
     need(/^[a-z0-9]+$/.test(s.id), `${w}: bad id`);
     for (const f of ['t', 'p', 'g', 'o']) need(s[f], `${w}: missing ${f}`);
-    for (const c of s.c || []) if (c.k === 'g') { need(VISUALS.includes(c.type) && c.d && (c.d.b?.length || c.d.art || c.type === 'day'), `${w}: visual card «${c.h}» has a wrong type or no data`); }
+    for (const c of s.c || []) if (c.k === 'g') { need(VISUALS.includes(c.type) && c.d && (c.d.b?.length || c.d.art || (c.d.svg?.startsWith('<svg') && !/<script|\son\w+=|href|<foreignObject/i.test(c.d.svg)) || c.type === 'day'), `${w}: visual card «${c.h}» has a wrong type or no data`); }
     for (const a of [s.art, ...(s.c || []).filter(c => c.type === 'pic').map(c => c.d?.art)]) if (a) { const f = path.join(dir, 'art', a + '.svg'); if (need(fs.existsSync(f), `${w}: no picture ${a}`) === true) b.art[a] = fs.readFileSync(f, 'utf8').trim(); }
     need(s.c?.length, `${w}: no cards`);
     s.c.forEach((c, i) => { if (!FIELDS[c.k]) return errors.push(`${w} card ${i + 1}: unknown kind "${c.k}"`); for (const f of FIELDS[c.k]) need(c[f]?.length, `${w} card ${i + 1} (${c.k}): missing ${f}`); });

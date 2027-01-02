@@ -30,7 +30,7 @@ A session: `id` (never change or reuse it, bookmarks point to it), `t` title, `p
 
 | Card `k` | What it is | Fields |
 |---|---|---|
-| `a` | Quran verse | `v` [[text, number]], `r`, `n` |
+| `a` | Quran verse | `v` [[text, number]], `r`, `n` caption |
 | `r` `s` `h` | book passage, story, hadith (exact words) | `h`, `p`, `x`; `h` cards also `s` source |
 | `w` | short quotation | `p`, `x`, `s` who said it |
 | `m` | our prose explanation or summary | `h`, `p`, `x`; blank line = new paragraph |
@@ -40,7 +40,7 @@ A session: `id` (never change or reuse it, bookmarks point to it), `t` title, `p
 | `q` | question with hidden answer | `q`, `x` |
 | `d` `e` | practical step, closing card | `x`; `i` [3 points] and `d` |
 
-Any card can carry `m`, our explanation shown in its own box, and `ms`, its sources.
+A quoted card (`a`, `r`, `s`, `h`, `w`) is one piece of narration: `b` leads to the quoted words, which sit in the centre with their source, and `m` carries on after them. `b` and `m` are ours; `ms` is the source of `m`, and `who` names the speaker when it is not the book's `voice`.
 
 Saved places are card numbers. When cards of a published book are added, moved or removed, `rev` goes up by one and `moves` records where each old card went, so bookmarks follow. The import scripts do this (`tools/moves.mjs`); by hand, run them or add both.
 
@@ -57,6 +57,7 @@ Every book opens the same way: its introduction, where you stopped, the path, th
 | `count` squares | `b` [[label, number]] |
 | `compare` two sides | `b` [[title, [points]], …] |
 | `pic` illustration | `art`, a file in the book's `art/` |
+| `svg` own drawing | `svg`, inline `<svg>` in `currentColor`, no scripts |
 
 To add a type, add a function to `src/visuals.js` and its style to `src/visuals.css`.
 
