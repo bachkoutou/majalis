@@ -35,7 +35,7 @@ try {
   for (const f of JSON.parse(fs.readFileSync(dist + 'books.json'))) { const b = JSON.parse(fs.readFileSync(dist + f));
     for (const s of b.sessions) { await p.evaluate(h => { location.hash = h; }, `${b.id}-${s.id}`); await p.waitForFunction(t => document.getElementById('tt').textContent === t && !document.getElementById('rd').hidden, s.t);
       assert.equal(await p.locator('.pg').count(), s.c.length + 1); assert.ok(await p.evaluate(() => [...document.querySelectorAll('.c')].every(c => c.scrollWidth <= c.clientWidth + 1)), `${b.id} ${s.id} has a card that is too wide`);
-      if (s.s) { await p.click('#sgs'); assert.equal(await p.locator('.sum [data-i]').count(), s.s.length); await p.click('#sgc'); } }
+    }
     for (const v of b.views || []) { await p.evaluate(h => { location.hash = h; }, `${b.id}-${v.id}`); await p.waitForSelector('#view > *'); await fits(v.id); await shot(`${b.id}-${v.id}`); } }
   await p.evaluate(() => { location.hash = 'yawm'; }); await p.waitForSelector('.row.art'); await fits('yawm'); await shot('yawm');
   await p.evaluate(() => { location.hash = 'yawm-d1'; }); await p.waitForSelector('.pic.in1'); await shot('yawm-1');

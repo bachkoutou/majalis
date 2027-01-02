@@ -24,7 +24,7 @@ Every push to `main` updates the site through GitHub Pages. `dist/` is a plain s
 
 `book.json`: `title`, `subtitle`, `short`, `theme` (`teal` or `night`, colours in `src/app.css`), `unit` and `labels` (what a session is called), `sessions`, and optionally `road` (the path of stations), `about`, `plan`, `notes`, `views`.
 
-A session: `id` (never change or reuse it, bookmarks point to it), `t` title, `p` pages, `g` group, `o` opening line, `c` cards. Optional: `n` note, `ask` question to read with, `art` picture from `art/`, `s` connected summary `[{h, p, x}]` shown under «الملخص», `v` step diagram `{t, s: [[step, detail]]}`.
+A session: `id` (never change or reuse it, bookmarks point to it), `t` title, `p` pages, `g` group, `o` opening line, `c` cards. Optional: `n` note, `ask` question to read with, `art` picture from `art/`.
 
 | Card `k` | What it is | Fields |
 |---|---|---|
@@ -33,10 +33,13 @@ A session: `id` (never change or reuse it, bookmarks point to it), `t` title, `p
 | `w` | short quotation | `p`, `x`, `s` who said it |
 | `m` | our prose explanation or summary | `h`, `p`, `x`; blank line = new paragraph |
 | `i` `l` | one idea, a list | `h`, `p`, `x` or `i` [items] |
+| `v` | step diagram | `h`, `p`, `s` [[step, detail]] |
 | `q` | question with hidden answer | `q`, `x` |
 | `d` `e` | practical step, closing card | `x`; `i` [3 points] and `d` |
 
 Any card can carry `m`, our explanation shown in its own box, and `ms`, its sources.
+
+Saved places are card numbers. When cards of a published book are added, moved or removed, `rev` goes up by one and `moves` records where each old card went, so bookmarks follow. The import scripts do this (`tools/moves.mjs`); by hand, run them or add both.
 
 ## Visuals
 

@@ -3,7 +3,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { createHash } fr
 const root = path.dirname(new URL(import.meta.url).pathname), out = path.join(root, 'dist');
 const IPHONES = JSON.parse(fs.readFileSync(path.join(root, 'src/icons/startup.json')));
 const errors = [], need = (ok, msg) => ok || errors.push(msg);
-const FIELDS = { a: ['v', 'r'], r: ['x', 'p'], s: ['x', 'p'], h: ['x', 'p'], w: ['x', 'p'], m: ['x'], i: ['x'], l: ['i'], q: ['q', 'x'], d: ['x'], e: ['i', 'd'] };
+const FIELDS = { a: ['v', 'r'], r: ['x', 'p'], s: ['x', 'p'], h: ['x', 'p'], w: ['x', 'p'], m: ['x'], i: ['x'], l: ['i'], q: ['q', 'x'], d: ['x'], e: ['i', 'd'], v: ['h', 's'] };
 const THEMES = ['teal', 'night'];
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -18,6 +18,7 @@ for (const id of ids) {
   for (const f of ['title', 'subtitle', 'short', 'unit', 'labels', 'lead']) need(b[f], `${id}: missing ${f}`);
   need(b.sessions?.length, `${id}: no sessions`);
   need(new Set(b.sessions.map(s => s.id)).size === b.sessions.length, `${id}: session ids repeat`);
+  for (let r = 1; r < (b.rev || 1); r++) need(b.moves?.[r], `${id}: no moves from revision ${r}`);
   b.art = {};
   for (const s of b.sessions) {
     const w = `${id} session ${s.id}`;

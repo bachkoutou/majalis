@@ -9,7 +9,7 @@ const pg = p => p ? 'ص ' + ar(p).replace(/-/g, '–') : '';
 const day = t => new Intl.DateTimeFormat('ar', { weekday: 'long', day: 'numeric', month: 'long', numberingSystem: 'arab' }).format(t);
 
 // ---------- saved reading state ----------
-// A position in a session is a card number, or 's2' for section 2 of its summary.
+// A position in a session is a card number; 0 is the opening card.
 // b[bookId] = { done:{sessionId:time}, at:{sessionId:card}, last:[sessionId,card,time], log:[[sessionId,card,time],...] }
 // The newest log entry is the bookmark. `last` only records browsing, so preparing ahead never moves the bookmark.
 const KEY = 'majalis-v1';
@@ -31,8 +31,8 @@ const target = b => {
   const s = b.sessions.slice(from).find(s => !x.done[s.id]) || b.sessions.find(s => !x.done[s.id]);
   return { s: s || b.sessions[0], card: 0, all: !s };
 };
-const inSum = pos => typeof pos === 'string';
-const place = (b, s, card) => inSum(card) ? `${b.unit.the} ${ar(num(b, s))}، الملخص: ${ar(s.s?.[+card.slice(1)]?.h || '')}` : `${b.unit.the} ${ar(num(b, s))}، البطاقة ${ar(Math.min(card, count(s) - 1) + 1)} من ${ar(count(s))}`;
+const clampTo = (p, s) => Math.min(p, count(s) - 1);
+const place = (b, s, card) => `${b.unit.the} ${ar(num(b, s))}، البطاقة ${ar(Math.min(card, count(s) - 1) + 1)} من ${ar(count(s))}`;
 
 // ---------- cards ----------
 const tag = (a, b) => `<div class="tag"><b>${a}</b><span>${b || ''}</span></div>`;
@@ -50,14 +50,15 @@ const CARD = {
   i: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}<p class="big">${fmt(c.x)}</p>`, c),
   l: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}${ol(c.i, c.i.length > 7 ? 'two' : '', c.n)}`, c),
   q: (c, b) => box('', `${tag(b.labels.q)}<p class="big">${fmt(c.q)}</p><button class="sh" aria-expanded="false">أظهر الجواب</button><div class="ans" hidden><p>${fmt(c.x)}</p>${c.w ? `<p>«${fmt(c.w)}»</p>` : ''}${c.i ? ol(c.i) : ''}</div>`, c),
+  v: c => box('', `${tag('خطوات', pg(c.p))}${head(c)}<div class="steps"><ol>${c.s.map((x, i) => `<li><b>${ar(i + 1)}</b><span><strong>${fmt(x[0])}</strong>${x[1] ? ` ${fmt(x[1])}` : ''}</span></li>`).join('')}</ol></div>`, c),
   d: (c, b) => box('e', `${tag(b.labels.do)}<p class="big">${fmt(c.x)}</p>`, c),
   e: (c, b) => box('e', `${tag(b.unit.close)}<h2>ثلاث تبقى معنا</h2>${ol(c.i)}<p class="do"><b>${b.labels.do}: </b>${fmt(c.d)}</p>`, c),
 };
 const words = (b, s) => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.d, b.aloud ? '' : c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
 // 85 words a minute aloud, without our explanations; 130 for silent reading, with them
 const mins = (b, s) => { const m = Math.max(2, Math.round(words(b, s) / (b.aloud ? 85 : 130))); return m === 2 ? 'نحو دقيقتين' : `نحو ${ar(m)} ${m > 10 ? 'دقيقة' : 'دقائق'}`; };
-const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}${s.s ? '<button class="sh tosum">اقرأ ملخص الباب كاملًا</button>' : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع، دون الشرح' : 'للقراءة'}.</p></div>`;
-const summary = s => `<article class="c sum">${s.v ? `<section class="steps"><h3>${ar(s.v.t)}</h3><ol>${s.v.s.map((x, i) => `<li><b>${ar(i + 1)}</b><span><strong>${fmt(x[0])}</strong>${x[1] ? ` ${fmt(x[1])}` : ''}</span></li>`).join('')}</ol></section>` : ''}${s.s.map((x, i) => `<section data-i="${i}">${tag('شرح وتلخيص', pg(x.p))}<h2>${ar(x.h)}</h2><div class="pr">${paras(x.x)}</div></section>`).join('')}</article>`;
+const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع، دون الشرح' : 'للقراءة'}.</p></div>`;
+
 
 // ---------- pages ----------
 let BOOKS = [], book = null, prompt = null, canInstall = false;
@@ -133,7 +134,7 @@ const bookPage = b => {
 <div class="stop"><div>${info}</div><div><a class="btn go" data-go="${b.id}" href="#${b.id}-${t.s.id}">${goText(b, t)}</a>${other ? `<a class="btn alt" href="#${b.id}-${L[0]}">آخر ما تصفحت: ${b.unit.the} ${ar(num(b, ses(b, L[0])))}</a>` : ''}</div></div>
 ${b.road ? `<nav id="road" aria-label="${ar(b.unit.list)}"></nav>` : ''}</div></header><main>
 ${b.views?.length ? `<section class="band views"><div class="in"><h2>طرق أخرى للكتاب</h2><div class="cols">${b.views.map(v => `<a href="#${b.id}-${v.id}"><h3>${ar(v.t)}</h3><p>${ar(v.d)}</p></a>`).join('')}</div></div></section>` : ''}
-<section class="band"><div class="in"><h2>${ar(b.unit.list)}</h2><p class="lead">${ar(b.lead)} الدائرة بجانب العنوان لتعليم ما أتممت.</p>${G.map(g => `<div class="grp"><h3>${ar(g)}</h3><div class="ses">${b.sessions.filter(s => s.g === g).map(s => { const ok = !!x.done[s.id]; return `<div class="row ${ok ? 'ok' : ''} ${s.art ? 'art' : ''}"><a href="#${b.id}-${s.id}">${s.art ? `<span class="th" aria-hidden="true">${b.art[s.art]}</span>` : `<b class="n">${ar(num(b, s))}</b>`}<span><strong>${ar(s.t)}</strong><small>${pg(s.p)} · ${mins(b, s)}</small>${m?.[0] === s.id && t.marked ? `<small class="mk">العلامة هنا: ${inSum(m[1]) ? 'الملخص' : 'البطاقة ' + ar(m[1] + 1)}</small>` : ''}</span></a><button data-done="${s.id}" aria-pressed="${ok}" aria-label="أتممت: ${ar(s.t)}"><i>${ok ? '✓' : ''}</i></button></div>`; }).join('')}</div></div>`).join('')}</div></section>
+<section class="band"><div class="in"><h2>${ar(b.unit.list)}</h2><p class="lead">${ar(b.lead)} الدائرة بجانب العنوان لتعليم ما أتممت.</p>${G.map(g => `<div class="grp"><h3>${ar(g)}</h3><div class="ses">${b.sessions.filter(s => s.g === g).map(s => { const ok = !!x.done[s.id]; return `<div class="row ${ok ? 'ok' : ''} ${s.art ? 'art' : ''}"><a href="#${b.id}-${s.id}">${s.art ? `<span class="th" aria-hidden="true">${b.art[s.art]}</span>` : `<b class="n">${ar(num(b, s))}</b>`}<span><strong>${ar(s.t)}</strong><small>${pg(s.p)} · ${mins(b, s)}</small>${m?.[0] === s.id && t.marked ? `<small class="mk">العلامة هنا: البطاقة ${ar(clampTo(m[1], s) + 1)}</small>` : ''}</span></a><button data-done="${s.id}" aria-pressed="${ok}" aria-label="أتممت: ${ar(s.t)}"><i>${ok ? '✓' : ''}</i></button></div>`; }).join('')}</div></div>`).join('')}</div></section>
 ${b.about ? `<section class="band"><div class="in"><h2>ما في البطاقات</h2><div class="cols">${b.about.map(a => `<div><h3>${ar(a.h)}</h3><p>${ar(a.p)}</p></div>`).join('')}<div><h3>العلامة</h3><p>اضغط «وقفت هنا» حين تتوقف. تبقى العلامة مكانها ولو تصفحت ما بعدها، وتجدها في صفحة «العلامات». تُحفظ على هذا الجهاز.</p></div></div></div></section>` : ''}
 ${b.plan ? `<section class="band dark"><div class="in"><h2>${ar(b.plan.title)}</h2><p class="lead">${ar(b.plan.lead)}</p><div class="cols">${b.plan.parts.map(p => `<div><h3>${ar(p[0])}</h3><small>${pg(p[1])}</small><p>${ar(p[2])}</p></div>`).join('')}</div></div></section>` : ''}
 </main><footer class="band"><div class="in">${(b.notes || []).map(n => `<p>${ar(n)}</p>`).join('')}</div></footer>`;
@@ -141,54 +142,37 @@ ${b.plan ? `<section class="band dark"><div class="in"><h2>${ar(b.plan.title)}</
 };
 
 // ---------- reader ----------
-let cur = null, N = 0, at = 0, sum = false, lock = null;
-const pos = () => sum ? 's' + at : at;
-const clamp = p => inSum(p) ? p : Math.min(p, cur.c.length);
+let cur = null, N = 0, at = 0, lock = null;
+const clamp = p => Math.min(p, cur.c.length);
 const sc = $('sc');
 const awake = async () => { try { if (cur && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch {} };
-const isMark = () => { const m = mark(book); return !!m && m[0] === cur.id && clamp(m[1]) === pos(); };
-const parts = () => sum ? [...sc.querySelectorAll('[data-i]')] : [...sc.children];
+const isMark = () => { const m = mark(book); return !!m && m[0] === cur.id && clamp(m[1]) === at; };
 const show = () => {
   $('ct').textContent = `${ar(at + 1)} من ${ar(N)}`; $('pb').style.width = (at + 1) / N * 100 + '%';
-  $('pv').disabled = !at; $('nx').textContent = at < N - 1 ? 'التالي' : sum ? 'إلى البطاقات' : book.unit.finish;
+  $('pv').disabled = !at; $('nx').textContent = at < N - 1 ? 'التالي' : book.unit.finish;
   const on = isMark(); $('mk').setAttribute('aria-pressed', on); $('mk').lastElementChild.textContent = on ? 'العلامة هنا' : 'وقفت هنا';
-  const m = mark(book); parts().forEach((p, i) => p.classList.toggle('mk', !!m && m[0] === cur.id && clamp(m[1]) === (sum ? 's' + i : i)));
+  const m = mark(book); [...sc.children].forEach((p, i) => p.classList.toggle('mk', !!m && m[0] === cur.id && clamp(m[1]) === i));
 };
 const to = (i, b = 'smooth') => {
-  i = Math.max(0, Math.min(N - 1, i)); const p = parts()[i]; if (!p) return;
+  i = Math.max(0, Math.min(N - 1, i)); const p = sc.children[i]; if (!p) return;
   const behavior = b === 'auto' || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : b;
-  if (sum) { const y = sc.firstChild; y.scrollTo({ top: i ? y.scrollTop + p.getBoundingClientRect().top - y.getBoundingClientRect().top - 12 : 0, behavior }); }
-  else sc.scrollTo({ left: p.offsetLeft - sc.children[0].offsetLeft, behavior });
+  sc.scrollTo({ left: p.offsetLeft - sc.children[0].offsetLeft, behavior });
   if (b === 'auto') { at = i; show(); }
 };
-const seen = () => { const x = st(book); x.at[cur.id] = pos(); x.last = [cur.id, pos(), Date.now()]; save(); };
-const draw = p => {
-  sum = inSum(p) && !!cur.s;
-  const a = sum ? [summary(cur)] : [first(book, cur), ...cur.c.map(c => CARD[c.k](c, book))];
-  N = sum ? cur.s.length : a.length;
-  sc.innerHTML = a.map(h => `<section class="pg" tabindex="-1">${h}</section>`).join('');
-  $('seg').hidden = !cur.s; $('sgc').setAttribute('aria-pressed', !sum); $('sgs').setAttribute('aria-pressed', sum);
-  if (sum) sc.firstChild.addEventListener('scroll', e => {
-    const y = e.target, top = y.getBoundingClientRect().top + y.clientHeight * .35, ps = parts(), end = y.scrollTop + y.clientHeight > y.scrollHeight - 4;
-    let i = end ? N - 1 : 0; if (!end) ps.forEach((p, j) => { if (p.getBoundingClientRect().top < top) i = j; });
-    if (i !== at) { at = i; seen(); show(); }
-  }, { passive: true });
-  to(sum ? +p.slice(1) : inSum(p) ? 0 : p, 'auto'); seen();
-};
+const seen = () => { const x = st(book); x.at[cur.id] = at; x.last = [cur.id, at, Date.now()]; save(); };
 const openReader = s => {
   cur = s; $('tt').textContent = s.t;
+  const a = [first(book, s), ...s.c.map(c => CARD[c.k](c, book))]; N = a.length;
+  sc.innerHTML = a.map(h => `<section class="pg" tabindex="-1">${h}</section>`).join('');
   $('rd').hidden = false; document.body.style.overflow = 'hidden'; $('home').inert = true;
-  draw(st(book).at[s.id] || 0); $('rd').focus({ preventScroll: true }); awake();
+  to(st(book).at[s.id] || 0, 'auto'); seen(); $('rd').focus({ preventScroll: true }); awake();
 };
-$('sgc').onclick = () => sum && draw(0);
-$('sgs').onclick = () => sum || draw('s0');
 const closeReader = () => { cur = null; $('toast').hidden = true; $('rd').hidden = true; document.body.style.overflow = ''; $('home').inert = false; lock?.release().catch(() => {}); lock = null; };
 let tid; const toast = (t, undo) => { const e = $('toast'), b = e.lastElementChild; e.firstElementChild.textContent = t; b.hidden = !undo; b.onclick = () => { undo(); e.hidden = true; }; e.hidden = false; clearTimeout(tid); tid = setTimeout(() => e.hidden = true, undo ? 6000 : 2600); };
 
-sc.addEventListener('scroll', () => { if (!cur || sum) return; const i = Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth); if (i !== at && i < N) { at = i; seen(); show(); } }, { passive: true });
+sc.addEventListener('scroll', () => { if (!cur) return; const i = Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth); if (i !== at && i < N) { at = i; seen(); show(); } }, { passive: true });
 $('nx').onclick = () => {
   if (at < N - 1) return to(at + 1);
-  if (sum) return draw(0);
   const x = st(book); x.done[cur.id] = Date.now(); x.at[cur.id] = 0; x.last = null; save(); location.hash = book.id;
 };
 $('pv').onclick = () => to(at - 1);
@@ -196,10 +180,10 @@ $('cl').onclick = () => { location.hash = book.id; };
 $('mk').onclick = () => {
   const x = st(book);
   if (isMark()) { x.log.pop(); toast('أزيلت العلامة'); }
-  else { x.log.push([cur.id, pos(), Date.now()]); x.log = x.log.slice(-200); toast(`حُفظ الموضع: ${place(book, cur, pos())}`); }
+  else { x.log.push([cur.id, at, Date.now()]); x.log = x.log.slice(-200); toast(`حُفظ الموضع: ${place(book, cur, at)}`); }
   save(); show();
 };
-sc.addEventListener('click', e => { const b = e.target.closest('.sh'); if (!b) return; if (b.classList.contains('tosum')) return draw('s0'); const a = b.nextElementSibling; a.hidden = !a.hidden; b.setAttribute('aria-expanded', !a.hidden); b.textContent = a.hidden ? 'أظهر الجواب' : 'أخفِ الجواب'; });
+sc.addEventListener('click', e => { const b = e.target.closest('.sh'); if (!b) return; const a = b.nextElementSibling; a.hidden = !a.hidden; b.setAttribute('aria-expanded', !a.hidden); b.textContent = a.hidden ? 'أظهر الجواب' : 'أخفِ الجواب'; });
 sc.addEventListener('click', e => { const s = e.target.closest('summary'); if (!s) return; e.preventDefault(); S.more = !s.parentElement.open; save(); sc.querySelectorAll('.ex').forEach(d => d.open = S.more); });
 const size = d => { S.k = Math.max(.8, Math.min(1.9, Math.round((S.k + d) * 100) / 100)); document.documentElement.style.setProperty('--k', S.k); if (d) save(); };
 $('sm').onclick = () => size(-.12); $('lg').onclick = () => size(.12); size(0);
@@ -209,7 +193,7 @@ document.addEventListener('visibilitychange', awake);
 document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]'), pos = e.target.closest('[data-pos]');
   if (go) { const b = BOOKS.find(b => b.id === go.dataset.go), t = target(b); st(b).at[t.s.id] = t.card; save(); }
-  if (pos) { const b = BOOKS.find(b => b.id === pos.dataset.book), p = pos.dataset.pos; st(b).at[pos.hash.split('-')[1]] = p[0] === 's' ? p : +p; save(); }
+  if (pos) { const b = BOOKS.find(b => b.id === pos.dataset.book), p = +pos.dataset.pos; st(b).at[pos.hash.split('-')[1]] = p; save(); }
 });
 $('home').addEventListener('click', async e => {
   const del = e.target.closest('[data-del]');
@@ -259,6 +243,16 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; c
   try {
     const list = await (await fetch('books.json')).json();
     BOOKS = await Promise.all(list.map(async f => (await fetch(f)).json()));
+    for (const b of BOOKS) { // when a book's cards were rearranged, carry each saved place to the matching card
+      const x = st(b);
+      for (let r = x.rev || 1; r < (b.rev || 1); r++) {
+        const M = b.moves[r] || {}, go = (id, p) => { const m = M[id]; return !m ? p : typeof p === 'string' ? m.s?.[+p.slice(1)] ?? 0 : m.c[Math.min(p, m.c.length - 1)]; };
+        for (const l of [...x.log, ...(x.last ? [x.last] : [])]) l[1] = go(l[0], l[1]);
+        for (const id in x.at) x.at[id] = go(id, x.at[id]);
+      }
+      x.rev = b.rev || 1;
+    }
+    save();
     for (const b of BOOKS) { // forget places in sessions that no longer exist
       const x = st(b), has = id => !!ses(b, id);
       x.log = x.log.filter(l => has(l[0])); if (x.last && !has(x.last[0])) x.last = null;
