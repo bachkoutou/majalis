@@ -42,8 +42,8 @@ try {
     for (const s of b.sessions) { await p.evaluate(h => { location.hash = h; }, `${b.id}-${s.id}`); await p.waitForFunction(t => document.getElementById('tt').textContent === t && !document.getElementById('rd').hidden, s.t);
       assert.equal(await p.locator('.pg').count(), s.c.length + 1); assert.ok(await p.evaluate(() => [...document.querySelectorAll('.c')].every(c => c.scrollWidth <= c.clientWidth + 1)), `${b.id} ${s.id} has a card that is too wide`);
     } }
-  await p.evaluate(() => { location.hash = 'yawm'; }); await p.waitForSelector('.row a[href="#yawm-d1"]'); await fits('yawm'); await shot('yawm');
-  await p.evaluate(() => { location.hash = 'yawm-d1'; }); await p.waitForSelector('.pic.in1'); await shot('yawm-1');
+  await p.evaluate(() => { location.hash = 'yawm'; }); await p.waitForSelector('.row a[href="#yawm-e1"]'); await fits('yawm'); await shot('yawm');
+  await p.evaluate(() => { location.hash = 'yawm-e1'; }); await p.waitForSelector('.pic.in1'); await shot('yawm-1');
   // the install hint on an iPhone: shown once, stays away after it is closed
   const ic = await br.newContext({ viewport: { width: 390, height: 780 }, serviceWorkers: 'allow', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), ip = await ic.newPage();
   await ip.goto(url); await ip.waitForSelector('#hint li'); if (shots) { await ip.waitForTimeout(500); await ip.screenshot({ path: shots + '/hint.png' }); }
