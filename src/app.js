@@ -147,7 +147,7 @@ const steps = list => `<div class="steps"><ol>${list.map((x, i) => `<li><b>${ar(
 const introPage = b => {
   theme(b); book = b;
   const I = b.intro, t = target(b), go = fresh(b) ? 'ابدأ المجلس الأول' : goText(b, t);
-  $('home').innerHTML = `<header class="hero slim"><div class="in"><a class="back" href="#${b.id}">${ar(b.title)}</a><h1>عن الكتاب</h1><p class="big">${fmt(I.o)}</p></div></header><main class="band"><div class="in about c">${I.chain?.length ? `<section><h2>من يتكلم؟</h2>${steps(I.chain)}</section>` : ''}${I.s.map(x => `<section>${x.p ? tag('', pg(x.p)) : ''}<h2>${ar(x.h)}</h2><div class="pr">${paras(x.x)}</div></section>`).join('')}${I.src?.length ? `<p class="n">المصادر: ${ar(I.src.join('، '))}</p>` : ''}<a class="btn go" data-go="${b.id}" data-read="1" href="#${b.id}-${t.s.id}">${go}</a></div></main>`;
+  $('home').innerHTML = `<header class="hero slim"><div class="in"><a class="back" href="#${b.id}">${ar(b.title)}</a><h1>عن الكتاب</h1><p class="big">${fmt(I.o)}</p></div></header><main class="band"><div class="in about c">${I.chain?.length ? `<section><h2>من أين جاء هذا الكلام؟</h2>${steps(I.chain)}</section>` : ''}${I.s.map(x => `<section>${x.p ? tag('', pg(x.p)) : ''}<h2>${ar(x.h)}</h2><div class="pr">${paras(x.x)}</div></section>`).join('')}${I.src?.length ? `<div class="n"><b>المصادر</b>${I.src.map(x => { const [s, u] = x.split(/:?\s*(https:\/\/\S+)$/); return `<p>${ar(s)}${u ? `: <a href="${esc(u)}" dir="ltr" rel="noreferrer">${esc(new URL(u).hostname)}</a>` : ''}</p>`; }).join('')}</div>` : ''}<a class="btn go" data-go="${b.id}" data-read="1" href="#${b.id}-${t.s.id}">${go}</a></div></main>`;
 };
 
 // ---------- reader ----------
