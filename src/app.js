@@ -57,7 +57,7 @@ const CARD = {
 const words = (b, s) => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.d, b.aloud ? '' : c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
 // 85 words a minute aloud, without our explanations; 130 for silent reading, with them
 const mins = (b, s) => { const m = Math.max(2, Math.round(words(b, s) / (b.aloud ? 85 : 130))); return m === 2 ? 'نحو دقيقتين' : `نحو ${ar(m)} ${m > 10 ? 'دقيقة' : 'دقائق'}`; };
-const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع، دون الشرح' : 'للقراءة'}.</p></div>`;
+const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع، دون الشرح المبسّط' : 'للقراءة'}.</p></div>`;
 
 
 // ---------- pages ----------

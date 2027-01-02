@@ -39,6 +39,13 @@ try {
     for (const v of b.views || []) { await p.evaluate(h => { location.hash = h; }, `${b.id}-${v.id}`); await p.waitForSelector('#view > *'); await fits(v.id); await shot(`${b.id}-${v.id}`); } }
   await p.evaluate(() => { location.hash = 'yawm'; }); await p.waitForSelector('.row.art'); await fits('yawm'); await shot('yawm');
   await p.evaluate(() => { location.hash = 'yawm-d1'; }); await p.waitForSelector('.pic.in1'); await shot('yawm-1');
+  // places saved before the cards of a book were rearranged move to the matching card
+  for (const f of JSON.parse(fs.readFileSync(dist + 'books.json'))) { const b = JSON.parse(fs.readFileSync(dist + f)); if (b.rev !== 2) continue;
+    const [id, m] = Object.entries(b.moves[1])[2], mc = await br.newContext({ viewport: { width: 390, height: 780 } }), mp = await mc.newPage();
+    await mp.addInitScript(([b, id]) => localStorage.getItem('majalis-v1') || localStorage.setItem('majalis-v1', JSON.stringify({ k: 1, more: true, b: { [b]: { done: {}, at: { [id]: 4 }, last: [id, 's1', 6], log: [[id, 's2', 4], [id, 3, 5]] } } })), [b.id, id]);
+    for (let i = 0; i < 2; i++) { await mp.goto(url + '?' + i); await mp.waitForSelector('.book'); const x = await mp.evaluate(b => JSON.parse(localStorage.getItem('majalis-v1')).b[b], b.id);
+      assert.deepEqual([x.rev, x.at[id], x.last[1], x.log[0][1], x.log[1][1]], [2, m.c[4], m.s?.[1] ?? 0, m.s?.[2] ?? 0, m.c[3]]); }
+    await mc.close(); }
   // the install hint on an iPhone: shown once, stays away after it is closed
   const ic = await br.newContext({ viewport: { width: 390, height: 780 }, serviceWorkers: 'allow', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), ip = await ic.newPage();
   await ip.goto(url); await ip.waitForSelector('#hint li'); if (shots) { await ip.waitForTimeout(500); await ip.screenshot({ path: shots + '/hint.png' }); }
