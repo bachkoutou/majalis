@@ -50,7 +50,7 @@ const CARD = {
   i: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}<p class="big">${fmt(c.x)}</p>`, c),
   l: c => box('', `${tag('تلخيص', pg(c.p))}${head(c)}${ol(c.i, c.i.length > 7 ? 'two' : '', c.n)}`, c),
   q: (c, b) => box('', `${tag(b.labels.q)}<p class="big">${fmt(c.q)}</p><button class="sh" aria-expanded="false">أظهر الجواب</button><div class="ans" hidden><p>${fmt(c.x)}</p>${c.w ? `<p>«${fmt(c.w)}»</p>` : ''}${c.i ? ol(c.i) : ''}</div>`, c),
-  v: c => box('', `${tag('خطوات', pg(c.p))}${head(c)}<div class="steps"><ol>${c.s.map((x, i) => `<li><b>${ar(i + 1)}</b><span><strong>${fmt(x[0])}</strong>${x[1] ? ` ${fmt(x[1])}` : ''}</span></li>`).join('')}</ol></div>`, c),
+  v: c => box('', `${tag('خطوات', pg(c.p))}${head(c)}${steps(c.s)}`, c),
   d: (c, b) => box('e', `${tag(b.labels.do)}<p class="big">${fmt(c.x)}</p>`, c),
   e: (c, b) => box('e', `${tag(b.unit.close)}<h2>ثلاث تبقى معنا</h2>${ol(c.i)}<p class="do"><b>${b.labels.do}: </b>${fmt(c.d)}</p>`, c),
 };
@@ -130,7 +130,7 @@ const bookPage = b => {
     : t.all ? '<strong>أتممت الكتاب كله، بارك الله فيك</strong>'
     : `<small>${Object.keys(x.done).length ? 'التالي' : 'البداية'}</small><strong>${ar(t.s.t)}</strong><small>${b.unit.the} ${ar(num(b, t.s))} · ${mins(b, t.s)}</small>`;
   const G = [...new Set(b.sessions.map(s => s.g))];
-  $('home').innerHTML = `<header class="hero"><div class="in"><a class="back" href="#books">المكتبة</a><h1>${ar(b.title)}</h1><p>${ar(b.subtitle)}</p>
+  $('home').innerHTML = `<header class="hero"><div class="in"><a class="back" href="#books">المكتبة</a><h1>${ar(b.title)}</h1><p>${ar(b.subtitle)}</p>${b.intro ? `<a class="btn alt ab" href="#${b.id}-about">عن الكتاب ومؤلفه</a>` : ''}
 <div class="stop"><div>${info}</div><div><a class="btn go" data-go="${b.id}" href="#${b.id}-${t.s.id}">${goText(b, t)}</a>${other ? `<a class="btn alt" href="#${b.id}-${L[0]}">آخر ما تصفحت: ${b.unit.the} ${ar(num(b, ses(b, L[0])))}</a>` : ''}</div></div>
 ${b.road ? `<nav id="road" aria-label="${ar(b.unit.list)}"></nav>` : ''}</div></header><main>
 ${b.views?.length ? `<section class="band views"><div class="in"><h2>طرق أخرى للكتاب</h2><div class="cols">${b.views.map(v => `<a href="#${b.id}-${v.id}"><h3>${ar(v.t)}</h3><p>${ar(v.d)}</p></a>`).join('')}</div></div></section>` : ''}
@@ -139,6 +139,15 @@ ${b.about ? `<section class="band"><div class="in"><h2>ما في البطاقا�
 ${b.plan ? `<section class="band dark"><div class="in"><h2>${ar(b.plan.title)}</h2><p class="lead">${ar(b.plan.lead)}</p><div class="cols">${b.plan.parts.map(p => `<div><h3>${ar(p[0])}</h3><small>${pg(p[1])}</small><p>${ar(p[2])}</p></div>`).join('')}</div></div></section>` : ''}
 </main><footer class="band"><div class="in">${(b.notes || []).map(n => `<p>${ar(n)}</p>`).join('')}</div></footer>`;
   if (b.road) road(b);
+};
+
+// ---------- «عن الكتاب»: what the book is, who wrote it, and whose words each card holds ----------
+const fresh = b => { const x = st(b); return !!b.intro && !x.intro && !x.log.length && !x.last && !Object.keys(x.done).length; };
+const steps = list => `<div class="steps"><ol>${list.map((x, i) => `<li><b>${ar(i + 1)}</b><span><strong>${fmt(x[0])}</strong>${x[1] ? ` ${fmt(x[1])}` : ''}</span></li>`).join('')}</ol></div>`;
+const introPage = b => {
+  theme(b); book = b;
+  const I = b.intro, t = target(b), go = fresh(b) ? 'ابدأ المجلس الأول' : goText(b, t);
+  $('home').innerHTML = `<header class="hero slim"><div class="in"><a class="back" href="#${b.id}">${ar(b.title)}</a><h1>عن الكتاب</h1><p class="big">${fmt(I.o)}</p></div></header><main class="band"><div class="in about c">${I.chain?.length ? `<section><h2>من يتكلم؟</h2>${steps(I.chain)}</section>` : ''}${I.s.map(x => `<section>${x.p ? tag('', pg(x.p)) : ''}<h2>${ar(x.h)}</h2><div class="pr">${paras(x.x)}</div></section>`).join('')}${I.src?.length ? `<p class="n">المصادر: ${ar(I.src.join('، '))}</p>` : ''}<a class="btn go" data-go="${b.id}" data-read="1" href="#${b.id}-${t.s.id}">${go}</a></div></main>`;
 };
 
 // ---------- reader ----------
@@ -192,7 +201,10 @@ document.addEventListener('visibilitychange', awake);
 
 document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]'), pos = e.target.closest('[data-pos]');
-  if (go) { const b = BOOKS.find(b => b.id === go.dataset.go), t = target(b); st(b).at[t.s.id] = t.card; save(); }
+  if (go) { const b = BOOKS.find(b => b.id === go.dataset.go), t = target(b); 
+    if (go.dataset.read) st(b).intro = 1;
+    st(b).at[t.s.id] = t.card; save();
+  }
   if (pos) { const b = BOOKS.find(b => b.id === pos.dataset.book), p = +pos.dataset.pos; st(b).at[pos.hash.split('-')[1]] = p; save(); }
 });
 $('home').addEventListener('click', async e => {
@@ -231,6 +243,8 @@ const route = () => {
   tabs(m?.[1] === 'marks' ? 'marks' : 'books');
   if (m?.[1] === 'marks') { marksPage(); scrollTo(0, 0); return; }
   if (v) { scrollTo(0, 0); viewPage(b, v, m[3]); return; }
+  if (s && s === b.sessions[0] && fresh(b)) { location.replace('#' + b.id + '-about'); return; } // a new book opens on its introduction
+  if (b && b.intro && m[2] === 'about') { introPage(b); scrollTo(0, 0); return; }
   if (!b) { library(); scrollTo(0, 0); return; }
   const same = was && book === b; const y = scrollY; bookPage(b); scrollTo(0, same ? y : 0);
   if (s) openReader(s);

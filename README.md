@@ -24,6 +24,8 @@ Every push to `main` updates the site through GitHub Pages. `dist/` is a plain s
 
 `book.json`: `title`, `subtitle`, `short`, `theme` (`teal` or `night`, colours in `src/app.css`), `unit` and `labels` (what a session is called), `sessions`, and optionally `road` (the path of stations), `about`, `plan`, `notes`, `views`.
 
+`intro.json` is the «عن الكتاب» page, shown before the first session: `o` what the book is, `chain` who says what `[[name, detail]]`, `s` sections `[{h, p, x}]`, `src` sources.
+
 A session: `id` (never change or reuse it, bookmarks point to it), `t` title, `p` pages, `g` group, `o` opening line, `c` cards. Optional: `n` note, `ask` question to read with, `art` picture from `art/`.
 
 | Card `k` | What it is | Fields |

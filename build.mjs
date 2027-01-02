@@ -35,6 +35,9 @@ for (const id of ids) {
   }
   b.own = ['js', 'css'].filter(x => fs.existsSync(path.join(dir, 'visuals.' + x))).map(x => { fs.copyFileSync(path.join(dir, 'visuals.' + x), path.join(out, 'books', `${id}.${x}`)); return `books/${id}.${x}`; });
   if (!b.own.length) delete b.own;
+  const intro = path.join(dir, 'intro.json');
+  if (fs.existsSync(intro)) { b.intro = JSON.parse(fs.readFileSync(intro)); need(b.intro.o && b.intro.s?.length && b.intro.s.every(x => x.h && x.x), `${id}: intro.json needs o and s [{h, x}]`); } else console.warn(`${id}: no intro.json, so no «عن الكتاب» page`);
+  need(!b.sessions.some(s => s.id === 'about') && !(b.views || []).some(v => v.id === 'about'), `${id}: the id "about" is used by the app`);
   b.cover = fs.readFileSync(path.join(dir, 'cover.svg'), 'utf8').trim();
   fs.writeFileSync(path.join(out, 'books', id + '.json'), JSON.stringify(b));
   console.log(`${id}: ${b.sessions.length} sessions, ${b.sessions.reduce((n, s) => n + s.c.length, 0)} cards`);

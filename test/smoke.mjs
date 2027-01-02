@@ -33,6 +33,12 @@ try {
   assert.match(await p.textContent('.stop .go'), /المجلس ٣/); assert.ok(n > 4);
   // every session of every book, and every visual
   for (const f of JSON.parse(fs.readFileSync(dist + 'books.json'))) { const b = JSON.parse(fs.readFileSync(dist + f));
+    if (b.intro) { // a new book opens on its introduction, which leads to session 1
+      const nc = await br.newContext({ viewport: { width: 390, height: 780 } }), np = await nc.newPage(); await np.goto(url); await np.click(`.book [data-go=${b.id}]`); await np.waitForSelector('.about');
+      assert.ok(await np.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (shots) { await np.waitForTimeout(1600); await np.screenshot({ path: `${shots}/${b.id}-about.png`, fullPage: true }); }
+      await np.click('.about .go'); await np.waitForSelector('#rd:not([hidden])'); assert.equal(await np.textContent('#tt'), b.sessions[0].t); await np.click('#cl'); await np.click('.ab'); await np.waitForSelector('.about'); await nc.close();
+      await p.evaluate(h => { location.hash = h; }, `${b.id}-${b.sessions[1].id}`); await p.waitForSelector('#rd:not([hidden])');
+    }
     for (const s of b.sessions) { await p.evaluate(h => { location.hash = h; }, `${b.id}-${s.id}`); await p.waitForFunction(t => document.getElementById('tt').textContent === t && !document.getElementById('rd').hidden, s.t);
       assert.equal(await p.locator('.pg').count(), s.c.length + 1); assert.ok(await p.evaluate(() => [...document.querySelectorAll('.c')].every(c => c.scrollWidth <= c.clientWidth + 1)), `${b.id} ${s.id} has a card that is too wide`);
     }
