@@ -39,7 +39,7 @@ const tag = (a, b) => `<div class="tag"><b>${a}</b><span>${b || ''}</span></div>
 const ol = (items, cls = '', n) => `<ol class="${cls}">${items.map((t, i) => `<li><b>${ar(n ? n[i] : i + 1)}</b><span>${fmt(t)}</span></li>`).join('')}</ol>`;
 // A card is one piece of narration: `b` leads to the quoted words, which sit in the centre with their source, and `m` carries on.
 const talk = (x, src) => x ? `<div class="pr">${paras(x)}${src ? `<small>${ar([].concat(src).join('، '))}</small>` : ''}</div>` : '';
-const head = c => c.h || c.p ? `<div class="hd">${c.h ? `<h2>${ar(c.h)}</h2>` : '<span></span>'}<small>${pg(c.p)}</small></div>` : '';
+const head = c => c.h || c.p || c.at ? `<div class="hd">${c.h ? `<h2>${ar(c.h)}</h2>` : '<span></span>'}<small>${c.at ? ar(c.at) : pg(c.p)}</small></div>` : '';
 const box = (cls, inner, c) => `<div class="c ${cls}">${inner}</div>`;
 const quote = (c, cls, words, src) => box('nar', `${head(c)}${talk(c.b)}<figure class="qt ${cls}">${words}${src ? `<figcaption>${src}</figcaption>` : ''}</figure>${talk(c.m, c.ms)}`);
 const CARD = {
@@ -56,14 +56,14 @@ const CARD = {
   l: c => box('', `${head(c)}${ol(c.i, c.i.length > 7 ? 'two' : '', c.n)}`, c),
   q: (c, b) => box('', `${tag(b.labels.q)}<p class="big">${fmt(c.q)}</p><button class="sh" aria-expanded="false">أظهر الجواب</button><div class="ans" hidden><p>${fmt(c.x)}</p>${c.w ? `<p>«${fmt(c.w)}»</p>` : ''}${c.i ? ol(c.i) : ''}</div>`, c),
   v: c => box('', `${head(c)}${steps(c.s)}`, c),
-  g: (c, b) => box('', `${head(c)}<div class="vz">${window.VISUALS[c.type](c.d, { ar, fmt, book: b })}${c.x ? `<p class="cap">${fmt(c.x)}</p>` : ''}</div>`, c),
+  g: (c, b) => box(c.b ? 'nar' : '', `${head(c)}${talk(c.b)}<div class="vz">${window.VISUALS[c.type](c.d, { ar, fmt, book: b })}${c.x ? `<p class="cap">${fmt(c.x)}</p>` : ''}</div>`, c),
   d: (c, b) => box('e', `${tag(b.labels.do)}<p class="big">${fmt(c.x)}</p>`, c),
   e: (c, b) => box('e', `${tag(b.unit.close)}<h2>ثلاث تبقى معنا</h2>${ol(c.i)}<p class="do"><b>${b.labels.do}: </b>${fmt(c.d)}</p>`, c),
 };
-const words = (b, s) => [s.o, ...s.c.flatMap(c => [c.x, c.q, c.k === 'g' ? '' : c.d, c.b, c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
+const words = (b, s) => [s.o, ...(s.w || []), ...s.c.flatMap(c => [c.x, c.q, c.k === 'g' ? '' : c.d, c.b, c.m, ...(c.i || []), ...(c.v || []).map(v => v[0])])].filter(Boolean).join(' ').split(/\s+/).length;
 // words a minute: 85 aloud, 130 in silence
 const mins = (b, s) => { const m = Math.max(2, Math.round(words(b, s) / (b.aloud ? 85 : 130))); return m === 2 ? 'نحو دقيقتين' : `نحو ${ar(m)} ${m > 10 ? 'دقيقة' : 'دقائق'}`; };
-const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2><p class="big">${fmt(s.o)}</p>${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع' : 'للقراءة'}.</p></div>`;
+const first = (b, s) => `<div class="c">${tag(`${b.unit.the} ${ar(num(b, s))} · ${ar(s.g)}`, pg(s.p))}${s.art ? `<div class="pic in1">${b.art[s.art]}</div>` : ''}<h2>${ar(s.t)}</h2>${s.w ? `<div class="tight">${paras(s.o)}</div><div class="im"><b>أسئلة هذا ${b.unit.the}</b><ul>${s.w.map(q => `<li>${fmt(q)}</li>`).join('')}</ul></div>` : `<p class="big">${fmt(s.o)}</p>`}${s.ask ? `<p class="im"><b>اقرأ لتجيب:</b> ${fmt(s.ask)}</p>` : ''}${s.n ? `<p class="im"><b>${b.labels.n}:</b> ${fmt(s.n)}</p>` : ''}<p class="n">${mins(b, s)} ${b.aloud ? 'لقراءة البطاقات بصوت مسموع' : 'للقراءة'}.</p></div>`;
 
 
 // ---------- pages ----------
@@ -243,15 +243,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; c
   try {
     const list = await (await fetch('books.json')).json();
     BOOKS = await Promise.all(list.map(async f => (await fetch(f)).json()));
-    for (const b of BOOKS) { // when a book's cards were rearranged, carry each saved place to the matching card
-      const x = st(b);
-      for (let r = x.rev || 1; r < (b.rev || 1); r++) {
-        const M = b.moves[r] || {}, go = (id, p) => { const m = M[id]; return !m ? p : typeof p === 'string' ? m.s?.[+p.slice(1)] ?? 0 : m.c[Math.min(p, m.c.length - 1)]; };
-        for (const l of [...x.log, ...(x.last ? [x.last] : [])]) l[1] = go(l[0], l[1]);
-        for (const id in x.at) x.at[id] = go(id, x.at[id]);
-      }
-      x.rev = b.rev || 1;
-    }
+    for (const b of BOOKS) carry(st(b), b); // when a book was rearranged, carry each saved place to the matching card
     save();
     for (const b of BOOKS) { // forget places in sessions that no longer exist
       const x = st(b), has = id => !!ses(b, id);
